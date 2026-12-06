@@ -4,22 +4,6 @@
 
 ---
 
-## 🚀 1-Click Launch (Kaise Chalayein?)
-
-### Method 1: Windows 1-Click (Recommended)
-Double click **`run.bat`**  
-*(Yeh automatically virtual environment `.venv` activate karega, server start karega aur browser me `http://127.0.0.1:8080` open kar dega).*
-
-### Method 2: PowerShell 1-Click
-```powershell
-.\run.ps1
-```
-
-Browser URL: **`http://127.0.0.1:8080`**  
-API Documentation (Swagger UI): **`http://127.0.0.1:8080/docs`**
-
----
-
 ## ☁️ 1. Cloud-First Data Architecture (All Data on Cloud)
 
 Aapke requirement ke mutabiq, **saara business data Cloud-based (Supabase / PostgreSQL Cloud) store hota hai**. Local computer par database store nahi hota — local machine par sirf server se poore data ka **ZIP Snapshot download** karne ka system hai.
