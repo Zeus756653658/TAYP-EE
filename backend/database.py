@@ -1,20 +1,55 @@
+import copy
 import json
 import shutil
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
-import requests
+from typing import Any, Dict, Optional, Tuple
 from backend.config import DATA_DIR, BACKUP_DIR
 from backend.cloud_db import (
     cloud_fetch_table, 
     cloud_fetch_setting,
     cloud_save_setting,
     export_cloud_backup_zip,
-    get_cloud_config
+    get_cloud_config,
+    _http_session,
+    _cloud_headers
 )
 
 _lock = threading.Lock()
+_mem_cache: Dict[str, Tuple[float, Any]] = {}
+_CACHE_TTL_SECONDS = 45.0
+
+
+def invalidate_cache(table_name: Optional[str] = None) -> None:
+    """Clears in-memory cache for a specific table or all tables."""
+    with _lock:
+        if table_name:
+            _mem_cache.pop(table_name.replace(".json", ""), None)
+        else:
+            _mem_cache.clear()
+
+
+def _sync_to_cloud_async(table_name: str, data: Any) -> None:
+    """Pushes saved JSON data to Supabase Cloud in a background thread so API responses stay instant."""
+    def _worker():
+        try:
+            conf = get_cloud_config()
+            if not conf.get("is_connected"):
+                return
+            if table_name == "users":
+                cloud_save_setting("registered_users", data)
+            elif conf.get("tables_created"):
+                url = conf["supabase_url"]
+                headers = _cloud_headers(conf["supabase_key"])
+                headers["Prefer"] = "resolution=merge-duplicates"
+                _http_session.post(f"{url}/rest/v1/{table_name}", headers=headers, json=data, timeout=6)
+        except Exception as e:
+            print(f"[Cloud Sync Error] {table_name}: {e}")
+
+    threading.Thread(target=_worker, daemon=True).start()
+
 
 def get_file_path(filename: str) -> Path:
     if not filename.endswith(".json"):
@@ -22,6 +57,16 @@ def get_file_path(filename: str) -> Path:
     return DATA_DIR / filename
 
 def load_json(filename: str, default: Any = None) -> Any:
+    table_name = filename.replace(".json", "")
+
+    # 0. Fast In-Memory TTL Cache (avoids repeated Supabase HTTP roundtrips)
+    with _lock:
+        cached = _mem_cache.get(table_name)
+        if cached is not None:
+            ts, cached_val = cached
+            if (time.monotonic() - ts) < _CACHE_TTL_SECONDS:
+                return copy.deepcopy(cached_val)
+
     path = get_file_path(filename)
     local_data = None
     if path.exists():
@@ -32,8 +77,6 @@ def load_json(filename: str, default: Any = None) -> Any:
             print(f"[DB Error] Failed to read {filename}: {e}")
 
     # 1. If Cloud is active, attempt to read from Cloud
-    table_name = filename.replace(".json", "")
-
     # Special Cloud Handling for Users (stored in Supabase 'settings' table under key='registered_users')
     if table_name == "users":
         cloud_users = cloud_fetch_setting("registered_users")
@@ -41,6 +84,8 @@ def load_json(filename: str, default: Any = None) -> Any:
             save_json(filename, cloud_users, skip_cloud=True)
             return cloud_users
         if local_data is not None:
+            with _lock:
+                _mem_cache[table_name] = (time.monotonic(), copy.deepcopy(local_data))
             return local_data
         if default is not None:
             return default
@@ -50,6 +95,8 @@ def load_json(filename: str, default: Any = None) -> Any:
     if cloud_data is not None:
         # Guard: Do not wipe non-empty local catalog/data if cloud table is brand-new & empty
         if isinstance(cloud_data, list) and len(cloud_data) == 0 and isinstance(local_data, list) and len(local_data) > 0:
+            with _lock:
+                _mem_cache[table_name] = (time.monotonic(), copy.deepcopy(local_data))
             return local_data
 
         # Merge local metadata attributes (like staff email) not in cloud schema
@@ -67,6 +114,8 @@ def load_json(filename: str, default: Any = None) -> Any:
 
     # 2. Local buffer fallback
     if local_data is not None:
+        with _lock:
+            _mem_cache[table_name] = (time.monotonic(), copy.deepcopy(local_data))
         return local_data
     if default is not None:
         save_json(filename, default, skip_cloud=True)
@@ -74,6 +123,7 @@ def load_json(filename: str, default: Any = None) -> Any:
     return []
 
 def save_json(filename: str, data: Any, skip_cloud: bool = False) -> bool:
+    table_name = filename.replace(".json", "")
     with _lock:
         path = get_file_path(filename)
         temp_path = path.with_suffix(".tmp")
@@ -81,33 +131,18 @@ def save_json(filename: str, data: Any, skip_cloud: bool = False) -> bool:
             with open(temp_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
             temp_path.replace(path)
-
-            # Sync to Supabase Cloud if connected
-            if not skip_cloud:
-                table_name = filename.replace(".json", "")
-                conf = get_cloud_config()
-                if conf.get("is_connected"):
-                    if table_name == "users":
-                        cloud_save_setting("registered_users", data)
-                    elif conf.get("tables_created"):
-                        url = conf["supabase_url"]
-                        headers = {
-                            "apikey": conf["supabase_key"],
-                            "Authorization": f"Bearer {conf['supabase_key']}",
-                            "Content-Type": "application/json",
-                            "Prefer": "resolution=merge-duplicates"
-                        }
-                        try:
-                            requests.post(f"{url}/rest/v1/{table_name}", headers=headers, json=data, timeout=5)
-                        except Exception as e:
-                            print(f"[Cloud Sync Error] {table_name}: {e}")
-
-            return True
+            _mem_cache[table_name] = (time.monotonic(), copy.deepcopy(data))
         except Exception as e:
             print(f"[DB Error] Failed to write {filename}: {e}")
             if temp_path.exists():
                 temp_path.unlink()
             return False
+
+    # Sync to Supabase Cloud asynchronously (non-blocking)
+    if not skip_cloud:
+        _sync_to_cloud_async(table_name, data)
+
+    return True
 
 def log_activity(action: str, details: str, user: str = "Admin") -> None:
     logs = load_json("activity_log", [])

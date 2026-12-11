@@ -6,7 +6,14 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 import requests
+from requests.adapters import HTTPAdapter
 from backend.config import DATA_DIR, BACKUP_DIR, update_env_file
+
+# Shared HTTP Keep-Alive session for Supabase (eliminates repeated TCP/TLS handshakes)
+_http_session = requests.Session()
+_adapter = HTTPAdapter(pool_connections=20, pool_maxsize=20)
+_http_session.mount("https://", _adapter)
+_http_session.mount("http://", _adapter)
 
 # Runtime status cache (secrets are always loaded from .env / os.environ, never stored in code/JSON)
 _cloud_status_cache: Dict[str, Any] = {
@@ -74,7 +81,7 @@ def test_cloud_connection(url: str, key: str) -> Dict[str, Any]:
             "apikey": key,
             "Authorization": f"Bearer {key}"
         }
-        res = requests.get(f"{url}/rest/v1/", headers=headers, timeout=6)
+        res = _http_session.get(f"{url}/rest/v1/", headers=headers, timeout=6)
         if res.status_code not in (200, 204):
             return {
                 "connected": False, 
@@ -83,7 +90,7 @@ def test_cloud_connection(url: str, key: str) -> Dict[str, Any]:
             }
 
         # Check if tables exist
-        t_res = requests.get(f"{url}/rest/v1/products?select=id&limit=1", headers=headers, timeout=6)
+        t_res = _http_session.get(f"{url}/rest/v1/products?select=id&limit=1", headers=headers, timeout=6)
         if t_res.status_code == 200:
             return {
                 "connected": True,
@@ -114,7 +121,7 @@ def cloud_fetch_setting(key: str) -> Optional[Any]:
         return None
     try:
         url = f"{conf['supabase_url']}/rest/v1/settings?key=eq.{key}&select=data"
-        res = requests.get(url, headers=_cloud_headers(conf['supabase_key']), timeout=6)
+        res = _http_session.get(url, headers=_cloud_headers(conf['supabase_key']), timeout=6)
         if res.status_code == 200:
             rows = res.json()
             if isinstance(rows, list) and len(rows) > 0:
@@ -131,7 +138,7 @@ def cloud_save_setting(key: str, data: Any) -> bool:
         url = f"{conf['supabase_url']}/rest/v1/settings"
         headers = _cloud_headers(conf['supabase_key'])
         headers["Prefer"] = "resolution=merge-duplicates"
-        res = requests.post(url, headers=headers, json={"key": key, "data": data}, timeout=6)
+        res = _http_session.post(url, headers=headers, json={"key": key, "data": data}, timeout=6)
         return res.status_code in (200, 201)
     except Exception as e:
         print(f"[Cloud Setting Error] Failed to save setting {key}: {e}")
@@ -143,7 +150,7 @@ def cloud_fetch_table(table: str) -> Optional[List[Dict[str, Any]]]:
         return None
     try:
         url = f"{conf['supabase_url']}/rest/v1/{table}?select=*"
-        res = requests.get(url, headers=_cloud_headers(conf['supabase_key']), timeout=6)
+        res = _http_session.get(url, headers=_cloud_headers(conf['supabase_key']), timeout=6)
         if res.status_code == 200:
             return res.json()
     except Exception as e:
@@ -156,7 +163,7 @@ def cloud_insert_record(table: str, data: Dict[str, Any]) -> bool:
         return False
     try:
         url = f"{conf['supabase_url']}/rest/v1/{table}"
-        res = requests.post(url, headers=_cloud_headers(conf['supabase_key']), json=data, timeout=6)
+        res = _http_session.post(url, headers=_cloud_headers(conf['supabase_key']), json=data, timeout=6)
         return res.status_code in (200, 201)
     except Exception as e:
         print(f"[Cloud Error] Failed to insert into {table}: {e}")
@@ -168,7 +175,7 @@ def cloud_update_record(table: str, id_col: str, id_val: Any, data: Dict[str, An
         return False
     try:
         url = f"{conf['supabase_url']}/rest/v1/{table}?{id_col}=eq.{id_val}"
-        res = requests.patch(url, headers=_cloud_headers(conf['supabase_key']), json=data, timeout=6)
+        res = _http_session.patch(url, headers=_cloud_headers(conf['supabase_key']), json=data, timeout=6)
         return res.status_code in (200, 204)
     except Exception as e:
         print(f"[Cloud Error] Failed to update {table}: {e}")
@@ -180,7 +187,7 @@ def cloud_delete_record(table: str, id_col: str, id_val: Any) -> bool:
         return False
     try:
         url = f"{conf['supabase_url']}/rest/v1/{table}?{id_col}=eq.{id_val}"
-        res = requests.delete(url, headers=_cloud_headers(conf['supabase_key']), timeout=6)
+        res = _http_session.delete(url, headers=_cloud_headers(conf['supabase_key']), timeout=6)
         return res.status_code in (200, 204)
     except Exception as e:
         print(f"[Cloud Error] Failed to delete from {table}: {e}")
@@ -243,7 +250,7 @@ def push_all_local_to_cloud() -> Dict[str, Any]:
                             }
                             for s in records if isinstance(s, dict) and "id" in s
                         ]
-                    res = requests.post(f"{url}/rest/v1/{cloud_table}", headers=headers, json=payload, timeout=10)
+                    res = _http_session.post(f"{url}/rest/v1/{cloud_table}", headers=headers, json=payload, timeout=10)
                     synced_counts[cloud_table] = len(records) if res.status_code in (200, 201) else f"Error {res.status_code}"
             except Exception as e:
                 synced_counts[cloud_table] = str(e)

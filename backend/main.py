@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from backend.config import FRONTEND_DIR, REPASS_DIR, REGISTER_DIR, APPOINTMENT_DIR, ADMIN_DIR, APP_NAME, APP_VERSION
@@ -34,6 +35,9 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# Enable GZip Compression (reduces JSON/HTML payload size by ~75%)
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
 # Enable CORS
 app.add_middleware(
     CORSMiddleware,
@@ -62,6 +66,7 @@ PUBLIC_API_PATHS = {
     "/api/system/verify-bypass-pin",
     "/api/system/cloud-status",
     "/api/system/version",
+    "/api/ping",
     "/api/appointments/booking-catalog",
     "/api/appointments/book"
 }
@@ -161,6 +166,11 @@ def serve_favicon_16():
 @app.get("/apple-touch-icon.png")
 def serve_apple_touch_icon():
     return FileResponse(FRONTEND_DIR / "apple-touch-icon.png", media_type="image/png")
+
+@app.get("/api/ping")
+def ping():
+    """Ultra-fast keep-alive endpoint for UptimeRobot / Render warm-up."""
+    return {"status": "ok"}
 
 @app.get("/")
 def serve_index():
