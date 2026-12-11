@@ -622,11 +622,13 @@ const AdminConsole = {
 
   async toggleMaintenance(enable) {
     const reason = (document.getElementById('admin-maint-reason')?.value || 'Manual Admin Lock').trim();
+    const duration = parseInt(document.getElementById('admin-maint-duration')?.value, 10) || 30;
     try {
-      const res = await this.apiFetch(`/api/system/toggle-maintenance-mode?enable=${enable}&reason=${encodeURIComponent(reason)}`, { method: 'POST' });
+      const url = `/api/system/toggle-maintenance-mode?enable=${enable}&reason=${encodeURIComponent(reason)}&duration_minutes=${duration}`;
+      const res = await this.apiFetch(url, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Failed to toggle maintenance.');
-      this.showToast(`Maintenance Lock ${enable ? 'ENABLED' : 'DISABLED'}.`);
+      this.showToast(enable ? `Admin Self-Lock ENABLED for ${duration} mins.` : 'POS Unlocked.');
       await this.loadOverview();
     } catch (e) {
       this.showToast(e.message, true);

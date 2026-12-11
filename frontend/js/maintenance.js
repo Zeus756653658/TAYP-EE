@@ -7,12 +7,20 @@ const MaintenanceEngine = {
   timerInterval: null,
 
   cliDotFrame: 0,
+  selfLockBooted: false,
+  selfLockIdx: 0,
+  selfLockStarted: false,
+  selfLockSp: 0,
+  selfLockStartMs: 0,
+  selfLockEndMs: 0,
 
   init() {
     this.pollStatus();
+    this.initSelfLockTerminal();
     setInterval(() => this.pollStatus(), 6000);
     setInterval(() => this.updateClock(), 1000);
     setInterval(() => this.animateCliDots(), 350);
+    setInterval(() => this.renderSelfLockLive(), 250);
   },
 
   animateCliDots() {
@@ -181,18 +189,31 @@ const MaintenanceEngine = {
       if (!data.warning_active) this.warningShown = false;
     }
 
-    // 2. Full Maintenance Lock Overlay
+    // 2. Full Maintenance Lock Overlays (Self-Lock Dark Terminal vs Scheduled CLI)
+    const selfLockOverlay = document.getElementById('admin-selflock-overlay');
     if (data.in_maintenance) {
-      if (overlay) {
-        overlay.classList.remove('hidden');
-        const overlayWinEl = document.getElementById('maintenance-overlay-window');
-        if (overlayWinEl) {
-          overlayWinEl.textContent = `SCHEDULED DAILY WINDOW (${winDisplay})`;
+      if (data.lock_mode === 'self_lock') {
+        if (overlay) overlay.classList.add('hidden');
+        if (selfLockOverlay) {
+          selfLockOverlay.classList.remove('hidden');
+          this.startSelfLockTerminal(data);
         }
-        this.updateMaintenanceClock(data.seconds_remaining_in_maintenance);
+      } else {
+        if (selfLockOverlay) selfLockOverlay.classList.add('hidden');
+        this.selfLockBooted = false;
+        if (overlay) {
+          overlay.classList.remove('hidden');
+          const overlayWinEl = document.getElementById('maintenance-overlay-window');
+          if (overlayWinEl) {
+            overlayWinEl.textContent = `SCHEDULED DAILY WINDOW (${winDisplay})`;
+          }
+          this.updateMaintenanceClock(data.seconds_remaining_in_maintenance);
+        }
       }
     } else {
       if (overlay) overlay.classList.add('hidden');
+      if (selfLockOverlay) selfLockOverlay.classList.add('hidden');
+      this.selfLockBooted = false;
     }
 
     // 3. Maintenance Tab (View 8) live indicator
@@ -217,10 +238,155 @@ const MaintenanceEngine = {
         throw new Error(err.detail || "Incorrect PIN. Maintenance window locked.");
       }
       const overlay = document.getElementById('maintenance-fullscreen-overlay');
+      const selfLockOverlay = document.getElementById('admin-selflock-overlay');
       if (overlay) overlay.classList.add('hidden');
+      if (selfLockOverlay) selfLockOverlay.classList.add('hidden');
       alert("Emergency Counter Bypass Active. Please complete urgent billing.");
     } catch (e) {
       alert(e.message);
     }
+  },
+
+  // ==================== ADMIN SELF-LOCK INTERACTIVE TERMINAL ====================
+  SELF_LOCK_EVENTS: [
+    [0, 'Maintenance window opened', '▸', 'Draining traffic'],
+    [0.05, 'Traffic drained, visitors parked on this page', '✓', 'Backing up data'],
+    [0.12, 'Backups completed, checksums verified', '✓', 'Migrating database'],
+    [0.4, 'Database migrated, 0 errors', '✓', 'Restarting services'],
+    [0.6, 'Services restarted', '✓', 'Running health checks'],
+    [0.85, 'Health checks passed', '✓', 'Final warm-up'],
+    [1, 'All systems operational. Reload to continue.', '✓', '']
+  ],
+
+  initSelfLockTerminal() {
+    const cmdInput = document.getElementById('selflock-cmd');
+    if (!cmdInput) return;
+    cmdInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const v = cmdInput.value.trim();
+      cmdInput.value = '';
+      if (!v) return;
+      this._slLine(`<span class="sl-c">$</span> ${this._slEsc(v)}`);
+      this._slRun(v);
+    });
+  },
+
+  _slEsc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  },
+
+  _slPad(n) {
+    return String(n).padStart(2, '0');
+  },
+
+  _slFmt(ms) {
+    const d = new Date(ms);
+    return `${this._slPad(d.getHours())}:${this._slPad(d.getMinutes())}:${this._slPad(d.getSeconds())}`;
+  },
+
+  _slProg() {
+    if (!this.selfLockEndMs || this.selfLockEndMs <= this.selfLockStartMs) return 0;
+    return Math.min(1, Math.max(0, (Date.now() - this.selfLockStartMs) / (this.selfLockEndMs - this.selfLockStartMs)));
+  },
+
+  _slLine(html) {
+    const out = document.getElementById('selflock-out');
+    const scr = document.getElementById('selflock-scr');
+    if (!out || !scr) return;
+    const p = document.createElement('p');
+    p.innerHTML = html;
+    out.appendChild(p);
+    scr.scrollTop = scr.scrollHeight;
+  },
+
+  _slEv(ev) {
+    const t = this.selfLockStartMs + ev[0] * (this.selfLockEndMs - this.selfLockStartMs);
+    this._slLine(`<span class="sl-d">[${this._slFmt(t)}]</span> <span class="sl-ok">${ev[2]}</span> ${ev[1]}`);
+  },
+
+  _slRun(v) {
+    const a = v.split(/\s+/);
+    const c = (a[0] || '').toLowerCase();
+    const p = this._slProg();
+    if (c === 'help') {
+      this._slLine('commands: status, eta, notify &lt;email&gt;, bypass, clear, reload', 'sl-d');
+    } else if (c === 'status') {
+      this._slLine(`<span class="sl-d">app: ${p >= 1 ? 'online' : 'offline (admin self-lock)'}   progress: ${Math.round(p * 100)}%</span>`);
+    } else if (c === 'eta') {
+      if (p >= 1) this._slLine('<span class="sl-d">we’re back. reload the page.</span>');
+      else this._slLine(`<span class="sl-d">back by ${this._slFmt(this.selfLockEndMs).slice(0, 5)}, in about ${Math.max(1, Math.round((this.selfLockEndMs - Date.now()) / 60000))} min</span>`);
+    } else if (c === 'notify') {
+      if (/^\S+@\S+\.\S+$/.test(a[1] || '')) this._slLine(`<span class="sl-ok">✓</span> We’ll email ${this._slEsc(a[1])} when the app is back.`);
+      else this._slLine('<span class="sl-d">usage: notify name@example.com</span>');
+    } else if (c === 'bypass') {
+      this.emergencyBypass();
+    } else if (c === 'clear') {
+      const out = document.getElementById('selflock-out');
+      if (out) out.innerHTML = '';
+    } else if (c === 'reload') {
+      location.reload();
+    } else {
+      this._slLine(`<span class="sl-d">command not found: ${this._slEsc(c)}. Type help.</span>`);
+    }
+  },
+
+  startSelfLockTerminal(data) {
+    this.selfLockStartMs = data.self_lock_start_ms || (Date.now() - 60000);
+    this.selfLockEndMs = data.self_lock_end_ms || (Date.now() + 1800000);
+    const reasonEl = document.getElementById('selflock-reason-tag');
+    if (reasonEl) reasonEl.textContent = data.self_lock_reason ? `(${data.self_lock_reason})` : '';
+
+    if (this.selfLockBooted) return;
+    this.selfLockBooted = true;
+    this.selfLockStarted = false;
+    const out = document.getElementById('selflock-out');
+    if (out) out.innerHTML = '';
+
+    const p0 = this._slProg();
+    let ready = 0;
+    while (ready < this.SELF_LOCK_EVENTS.length && this.SELF_LOCK_EVENTS[ready][0] <= p0) ready++;
+    this.selfLockIdx = ready;
+
+    const cmd = './maintenance --status';
+    this._slLine('<span class="sl-c">$</span> <span id="selflock-ty"></span>');
+    let i = 0;
+    const t = setInterval(() => {
+      const ty = document.getElementById('selflock-ty');
+      if (!ty) { clearInterval(t); return; }
+      ty.textContent = cmd.slice(0, ++i);
+      if (i >= cmd.length) {
+        clearInterval(t);
+        for (let j = 0; j < ready; j++) {
+          setTimeout(() => this._slEv(this.SELF_LOCK_EVENTS[j]), 200 + j * 220);
+        }
+        setTimeout(() => { this.selfLockStarted = true; }, 250 + ready * 220);
+      }
+    }, 40);
+  },
+
+  renderSelfLockLive() {
+    const overlay = document.getElementById('admin-selflock-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const clk = document.getElementById('selflock-clk');
+    if (clk) clk.textContent = this._slFmt(Date.now());
+    if (!this.selfLockStarted) return;
+
+    const p = this._slProg();
+    while (this.selfLockIdx < this.SELF_LOCK_EVENTS.length && this.SELF_LOCK_EVENTS[this.selfLockIdx][0] <= p) {
+      this._slEv(this.SELF_LOCK_EVENTS[this.selfLockIdx++]);
+    }
+
+    const live = document.getElementById('selflock-live');
+    if (!live) return;
+    if (p >= 1) {
+      live.textContent = '';
+      return;
+    }
+    const s = Math.max(0, Math.round((this.selfLockEndMs - Date.now()) / 1000));
+    const W = 20;
+    const k = Math.round(p * W);
+    const SP = '|/-\\';
+    const task = this.SELF_LOCK_EVENTS[Math.max(0, this.selfLockIdx - 1)][3];
+    live.textContent = `[${SP.charAt(this.selfLockSp++ % 4)}] ${task}\n    [${'█'.repeat(k)}${'░'.repeat(W - k)}] ${Math.round(p * 100)}%  ETA ${this._slPad(Math.floor(s / 3600))}:${this._slPad(Math.floor((s % 3600) / 60))}:${this._slPad(s % 60)}`;
   }
 };

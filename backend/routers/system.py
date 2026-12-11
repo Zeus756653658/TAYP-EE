@@ -108,16 +108,14 @@ def trigger_maintenance_now():
     }
 
 @router.post("/toggle-maintenance-mode")
-def toggle_maintenance_mode(enable: bool, reason: str = "Manual Admin Lock"):
-    """Simulates or forces the 3:00 PM (15:00) maintenance lock screen."""
-    maint_module.manual_maintenance_override = enable
-    maint_module.manual_maintenance_reason = reason
+def toggle_maintenance_mode(enable: bool, reason: str = "Manual Admin Lock", duration_minutes: int = 30):
+    """Enables or disables Admin Self-Lock with custom duration (separate from daily scheduled maintenance)."""
+    res = maint_module.set_self_lock(enable=enable, reason=reason, duration_minutes=duration_minutes)
     action = "ENABLED" if enable else "DISABLED"
-    log_activity("MAINTENANCE_TOGGLE", f"Maintenance lock screen {action} manually: {reason}")
+    log_activity("MAINTENANCE_TOGGLE", f"Admin Self-Lock {action} ({duration_minutes}m): {reason}")
     return {
         "status": "success",
-        "in_maintenance": enable,
-        "reason": reason
+        **res
     }
 
 @router.get("/backups")

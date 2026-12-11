@@ -325,10 +325,25 @@
     <section id="atab-security" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
         <h3 class="text-xs font-extrabold uppercase text-[#181818] flex items-center gap-1.5 border-b border-[#F3F3F3] pb-2">
-          <i data-lucide="clock" class="w-4 h-4 text-[#FE9339]"></i>
-          Maintenance Lock Controls
+          <i data-lucide="terminal" class="w-4 h-4 text-[#6B4FD8]"></i>
+          Admin Self-Lock (Custom Timer &amp; Terminal UI)
         </h3>
-        <p class="text-xs text-[#706E6B]">Force the maintenance lock screen on all POS terminals immediately or trigger the daily maintenance routine.</p>
+        <p class="text-xs text-[#706E6B]">Lock all POS terminals with a custom duration. Shows the interactive Dark Terminal UI (separate from daily scheduled maintenance).</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Lock Duration (Minutes)</label>
+            <input id="admin-maint-duration" type="number" min="1" max="1440" value="30" class="w-full slds-input px-3 py-1.5 text-xs font-mono font-bold">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Quick Presets</label>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" onclick="document.getElementById('admin-maint-duration').value=10" class="px-2 py-1 rounded bg-[#F3F3F3] hover:bg-[#E5E5E5] text-[10px] font-bold">10m</button>
+              <button type="button" onclick="document.getElementById('admin-maint-duration').value=30" class="px-2 py-1 rounded bg-[#F3F3F3] hover:bg-[#E5E5E5] text-[10px] font-bold">30m</button>
+              <button type="button" onclick="document.getElementById('admin-maint-duration').value=60" class="px-2 py-1 rounded bg-[#F3F3F3] hover:bg-[#E5E5E5] text-[10px] font-bold">1h</button>
+              <button type="button" onclick="document.getElementById('admin-maint-duration').value=120" class="px-2 py-1 rounded bg-[#F3F3F3] hover:bg-[#E5E5E5] text-[10px] font-bold">2h</button>
+            </div>
+          </div>
+        </div>
         <div>
           <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Lock Reason</label>
           <input id="admin-maint-reason" type="text" value="Scheduled Admin Update" class="w-full slds-input px-3 py-1.5 text-xs">
@@ -336,7 +351,7 @@
         <div class="flex flex-wrap gap-2 pt-1">
           <button onclick="AdminConsole.toggleMaintenance(true)" class="px-3 py-2 rounded bg-[#EA001E] hover:bg-[#BA0517] text-white text-xs font-bold flex items-center gap-1.5">
             <i data-lucide="lock" class="w-3.5 h-3.5"></i>
-            <span>Enable Maintenance Lock</span>
+            <span>Activate Self-Lock</span>
           </button>
           <button onclick="AdminConsole.toggleMaintenance(false)" class="px-3 py-2 rounded bg-[#2E844A] hover:bg-[#236B3B] text-white text-xs font-bold flex items-center gap-1.5">
             <i data-lucide="unlock" class="w-3.5 h-3.5"></i>

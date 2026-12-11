@@ -16,6 +16,34 @@ def get_now_ist() -> datetime:
 # Global maintenance state
 manual_maintenance_override: bool = False
 manual_maintenance_reason: str = ""
+manual_maintenance_start: Optional[datetime] = None
+manual_maintenance_end: Optional[datetime] = None
+manual_maintenance_duration: int = 30
+
+
+def set_self_lock(enable: bool, reason: str = "Manual Admin Lock", duration_minutes: int = 30) -> Dict[str, Any]:
+    """Sets or clears Admin Self-Lock with custom duration in IST."""
+    global manual_maintenance_override, manual_maintenance_reason, manual_maintenance_start, manual_maintenance_end, manual_maintenance_duration
+    now = get_now_ist()
+    if enable:
+        mins = max(1, min(1440, int(duration_minutes or 30)))
+        manual_maintenance_override = True
+        manual_maintenance_reason = reason.strip() or "Manual Admin Lock"
+        manual_maintenance_start = now
+        manual_maintenance_end = now + timedelta(minutes=mins)
+        manual_maintenance_duration = mins
+    else:
+        manual_maintenance_override = False
+        manual_maintenance_reason = ""
+        manual_maintenance_start = None
+        manual_maintenance_end = None
+    return {
+        "in_maintenance": manual_maintenance_override,
+        "reason": manual_maintenance_reason,
+        "duration_minutes": manual_maintenance_duration,
+        "start_ist": manual_maintenance_start.isoformat() if manual_maintenance_start else None,
+        "end_ist": manual_maintenance_end.isoformat() if manual_maintenance_end else None,
+    }
 
 # Standard Dual Daily Maintenance Windows:
 # 1. Night: 12:30 AM - 1:00 AM (00:30 - 01:00, 30 mins)
@@ -64,9 +92,13 @@ def get_next_maintenance_datetime() -> datetime:
     return upcoming[0] if upcoming else now + timedelta(hours=1)
 
 def check_maintenance_status() -> Dict[str, Any]:
-    global manual_maintenance_override, manual_maintenance_reason
+    global manual_maintenance_override, manual_maintenance_reason, manual_maintenance_start, manual_maintenance_end, manual_maintenance_duration
     windows = get_maintenance_windows()
     now = get_now_ist()
+
+    # Auto-expire Admin Self-Lock when custom end time is reached
+    if manual_maintenance_override and manual_maintenance_end is not None and now >= manual_maintenance_end:
+        set_self_lock(False)
 
     active_window: Optional[Dict[str, Any]] = None
     warning_window: Optional[Dict[str, Any]] = None
@@ -110,7 +142,13 @@ def check_maintenance_status() -> Dict[str, Any]:
     window_end_display = ""
     progress_percent = 0.0
 
-    if active_window:
+    if manual_maintenance_override and manual_maintenance_start and manual_maintenance_end:
+        seconds_remaining = max(0, int((manual_maintenance_end - now).total_seconds()))
+        total_window_seconds = max(60, int((manual_maintenance_end - manual_maintenance_start).total_seconds()))
+        window_start_display = manual_maintenance_start.strftime("%I:%M %p")
+        window_end_display = manual_maintenance_end.strftime("%I:%M %p")
+        progress_percent = min(100.0, max(0.0, round(((total_window_seconds - seconds_remaining) / total_window_seconds) * 100, 1)))
+    elif active_window:
         t_start = now.replace(hour=active_window["start_hour"], minute=active_window["start_minute"], second=0, microsecond=0)
         t_end = t_start + timedelta(minutes=active_window["duration_minutes"])
         seconds_remaining = max(0, int((t_end - now).total_seconds()))
@@ -132,6 +170,10 @@ def check_maintenance_status() -> Dict[str, Any]:
 
     all_windows_summary = " & ".join([w["display"] for w in windows])
 
+    lock_mode = "self_lock" if manual_maintenance_override else ("scheduled" if active_window is not None else "none")
+    self_lock_start_ms = int(manual_maintenance_start.replace(tzinfo=IST).timestamp() * 1000) if manual_maintenance_start else 0
+    self_lock_end_ms = int(manual_maintenance_end.replace(tzinfo=IST).timestamp() * 1000) if manual_maintenance_end else 0
+
     return {
         "current_time": now.strftime("%Y-%m-%d %H:%M:%S"),
         "current_time_display": now.strftime("%I:%M:%S %p"),
@@ -147,6 +189,10 @@ def check_maintenance_status() -> Dict[str, Any]:
         "window_end_display": window_end_display,
         "progress_percent": progress_percent,
         "in_maintenance": in_maintenance,
+        "lock_mode": lock_mode,
+        "self_lock_reason": manual_maintenance_reason,
+        "self_lock_start_ms": self_lock_start_ms,
+        "self_lock_end_ms": self_lock_end_ms,
         "warning_active": in_warning,
         "status": status,
         "duration_minutes": current_window_info.get("duration_minutes", 15),

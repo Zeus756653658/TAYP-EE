@@ -53,7 +53,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   
   <!-- Enterprise UI CSS -->
-  <link rel="stylesheet" href="/css/custom.css?v=2.3.3">
+  <link rel="stylesheet" href="/css/custom.css?v=2.4.0">
 
   <!-- Immediate Session Check to prevent login screen flash on page reload -->
   <script>
@@ -2161,6 +2161,26 @@
     </div>
   </div>
 
+  <!-- FULLSCREEN ADMIN SELF-LOCK OVERLAY (Interactive Dark Terminal UI) -->
+  <div id="admin-selflock-overlay" class="hidden selflock-overlay fixed inset-0 z-50 grid place-items-center p-4 select-none">
+    <div class="selflock-term">
+      <header class="selflock-header">
+        <span class="selflock-st"><i class="selflock-dot"></i>app.status: <b>offline</b> <span id="selflock-reason-tag" class="sl-d"></span></span>
+        <span id="selflock-clk"></span>
+        <button type="button" onclick="MaintenanceEngine.emergencyBypass()">bypass</button>
+        <button type="button" onclick="location.reload()">reload</button>
+      </header>
+      <div class="selflock-scr" id="selflock-scr">
+        <div id="selflock-out" role="log"></div>
+        <pre class="selflock-live" id="selflock-live" aria-hidden="true"></pre>
+      </div>
+      <label class="selflock-pr">
+        <span class="sl-c">$</span>
+        <input id="selflock-cmd" type="text" placeholder="type help (status, eta, notify <email>, bypass, clear, reload)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command">
+      </label>
+    </div>
+  </div>
+
   <!-- FULLSCREEN SCHEDULED MAINTENANCE OVERLAY (CLI Terminal UI) -->
   <div id="maintenance-fullscreen-overlay" class="hidden maint-cli-overlay fixed inset-0 z-50 grid place-items-center p-6 select-none overflow-y-auto">
     <main class="max-w-[620px] w-full py-4">
@@ -2731,7 +2751,7 @@
   <!-- SCRIPTS -->
   <script src="/js/sound.js?v=2.2.0"></script>
   <script src="/js/print.js?v=2.2.0"></script>
-  <script src="/js/maintenance.js?v=2.3.3"></script>
+  <script src="/js/maintenance.js?v=2.4.0"></script>
   <script src="/js/pos.js?v=2.2.0"></script>
   <script src="/js/auth.js?v=2.2.0"></script>
   <script src="/js/app.js?v=2.3.4"></script>
