@@ -77,10 +77,33 @@ const MaintenanceEngine = {
     }
 
     if (startLbl && this.statusData?.window_start_display) {
-      startLbl.textContent = `Started ${this.statusData.window_start_display}`;
+      startLbl.textContent = `Started at ${this.statusData.window_start_display}`;
     }
     if (endLbl && this.statusData?.window_end_display) {
-      endLbl.textContent = `Unlocks at ${this.statusData.window_end_display}`;
+      endLbl.textContent = `Expected by ${this.statusData.window_end_display} IST`;
+    }
+
+    // Update minimalist timeline stepper & summary text
+    const summaryEl = document.getElementById('maint-status-summary');
+    const step2 = document.getElementById('maint-step-2');
+    const step3 = document.getElementById('maint-step-3');
+    const step4 = document.getElementById('maint-step-4');
+    const step2Desc = document.getElementById('maint-step-2-desc');
+    const step3Desc = document.getElementById('maint-step-3-desc');
+
+    if (summaryEl) {
+      if (pct < 25) summaryEl.textContent = 'Just getting started...';
+      else if (pct < 65) summaryEl.textContent = 'About halfway done';
+      else if (pct < 95) summaryEl.textContent = 'More than halfway — verifying services';
+      else summaryEl.textContent = 'Almost done — bringing app back online';
+    }
+
+    if (step2 && step3 && step4) {
+      step2.className = pct >= 45 ? 'done' : 'now';
+      step3.className = pct >= 80 ? 'done' : (pct >= 45 ? 'now' : '');
+      step4.className = pct >= 80 ? 'now' : '';
+      if (step2Desc) step2Desc.textContent = pct >= 45 ? 'Completed' : 'In progress';
+      if (step3Desc) step3Desc.textContent = pct >= 80 ? 'Completed' : (pct >= 45 ? 'In progress' : 'Up next');
     }
 
     // Update top header badge as well

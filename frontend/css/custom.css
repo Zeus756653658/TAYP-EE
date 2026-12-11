@@ -348,20 +348,95 @@ otp-input input {
   animation: progress-stripes 1.2s linear infinite;
 }
 
-@keyframes maint-float-orb {
-  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.45; }
-  50% { transform: translate(12px, -16px) scale(1.08); opacity: 0.7; }
-}
-.animate-maint-orb {
-  animation: maint-float-orb 7s ease-in-out infinite;
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+.maint-minimal-overlay {
+  --m-bg: #F1F6F2;
+  --m-ink: #17321F;
+  --m-soft: #55705C;
+  --m-accent: #2E8B57;
+  --m-line: #CFE0D3;
+  background-color: var(--m-bg);
+  color: var(--m-ink);
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
 }
 
-@keyframes maint-card-enter {
-  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+@media (prefers-color-scheme: dark) {
+  .maint-minimal-overlay {
+    --m-bg: #0F1A13;
+    --m-ink: #DDEBE0;
+    --m-soft: #8FAA96;
+    --m-accent: #4CC07F;
+    --m-line: #24382A;
+    color-scheme: dark;
+  }
 }
-.animate-maint-card {
-  animation: maint-card-enter 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+
+.maint-bar {
+  height: 8px;
+  background: var(--m-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.maint-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--m-accent);
+  transition: width 0.8s ease;
+}
+
+.maint-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 28px 0 24px 11px;
+  border-left: 2px solid var(--m-line);
+}
+
+.maint-timeline li {
+  position: relative;
+  padding: 0 0 22px 26px;
+}
+
+.maint-timeline li:last-child {
+  padding-bottom: 0;
+}
+
+.maint-timeline li::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--m-bg);
+  border: 2px solid var(--m-line);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  transition: all 0.25s ease;
+}
+
+.maint-timeline li.done::before {
+  content: "✓";
+  background: var(--m-accent);
+  border-color: var(--m-accent);
+  color: var(--m-bg);
+}
+
+.maint-timeline li.now::before {
+  border-color: var(--m-accent);
+  animation: maint-step-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes maint-step-pulse {
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--m-accent) 22%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maint-timeline li.now::before { animation: none; }
 }
 
 
