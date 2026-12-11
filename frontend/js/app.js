@@ -314,6 +314,8 @@ const App = {
       }
       this.renderPOSCategories();
       this.renderPOSProductsGrid();
+      this.populateSettingsCatalogFilters();
+      this.renderSettingsCatalog();
       if (window.POS && typeof POS.renderCart === 'function') POS.renderCart();
     }
     if (tabId === 'dashboard') this.loadDashboardStats();
@@ -601,6 +603,8 @@ const App = {
       try { localStorage.setItem('taypee_products_cache', JSON.stringify(fresh)); } catch (_) {}
       this.renderPOSCategories();
       this.renderPOSProductsGrid();
+      this.populateSettingsCatalogFilters();
+      this.renderSettingsCatalog();
     } catch (e) {
       console.warn("Failed to load products:", e);
       if (!hadCache) {
@@ -2924,6 +2928,111 @@ const App = {
       SoundEngine.beep();
       alert('✅ Thermal Receipt & Printing Preferences Saved Successfully!');
       await this.loadSettings();
+    } catch (e) {
+      alert('❌ ' + e.message);
+    }
+  },
+
+  // ==================== SETTINGS: SERVICES & PRICE RATE MANAGER ====================
+  populateSettingsCatalogFilters() {
+    const cats = [...new Set((this.productsList || []).map(p => p.category).filter(Boolean))].sort();
+    const opts = '<option value="All">All Categories</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    const bulkSel = document.getElementById('settings-bulk-cat');
+    const filterSel = document.getElementById('settings-catalog-cat');
+    if (bulkSel) bulkSel.innerHTML = opts;
+    if (filterSel) filterSel.innerHTML = opts;
+  },
+
+  renderSettingsCatalog() {
+    const tbody = document.getElementById('settings-catalog-tbody');
+    if (!tbody) return;
+
+    const q = (document.getElementById('settings-catalog-search')?.value || '').toLowerCase().trim();
+    const cat = document.getElementById('settings-catalog-cat')?.value || 'All';
+
+    const filtered = (this.productsList || []).filter(p => {
+      if (cat !== 'All' && p.category !== cat) return false;
+      if (q) {
+        const hay = `${p.name || ''} ${p.category || ''} ${p.id || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const countEl = document.getElementById('settings-catalog-count');
+    if (countEl) countEl.textContent = `${filtered.length} items`;
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-[#706E6B]">No services or products found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(p => {
+      const pid = String(p.id || '').replace(/'/g, "\\'");
+      const price = Number(p.price || 0);
+      return `
+        <tr class="hover:bg-[#F8FAFC]">
+          <td class="py-2 px-3 font-bold text-[#181818]">
+            <div>${p.name || '—'}</div>
+            <div class="text-[10px] font-mono text-[#706E6B]">${p.id || ''} • ${p.type || 'service'}</div>
+          </td>
+          <td class="py-2 px-3 text-[#3E3E3C]">${p.category || 'General'}</td>
+          <td class="py-2 px-3">
+            <div class="flex items-center gap-1">
+              <button onclick="App.adjustSettingsPrice('${pid}', -50)" class="px-1.5 py-0.5 rounded bg-[#FDF3F2] hover:bg-[#EA001E] text-[#EA001E] hover:text-white font-mono text-[10px] font-bold border border-[#FAC7C3]">-50</button>
+              <span class="font-mono font-black text-xs text-[#2E844A] min-w-[54px] text-center">₹${price.toFixed(0)}</span>
+              <button onclick="App.adjustSettingsPrice('${pid}', 50)" class="px-1.5 py-0.5 rounded bg-[#EBF5EE] hover:bg-[#2E844A] text-[#2E844A] hover:text-white font-mono text-[10px] font-bold border border-[#A3D9B5]">+50</button>
+            </div>
+          </td>
+          <td class="py-2 px-3 text-right space-x-1 whitespace-nowrap">
+            <button onclick="App.openEditProductModal('${pid}')" class="px-2 py-0.5 rounded bg-white border border-[#DDDBDA] hover:border-[#0176D3] text-[#0176D3] text-[10px] font-bold">Edit</button>
+            <button onclick="App.deleteProduct('${pid}')" class="px-2 py-0.5 rounded bg-white border border-[#DDDBDA] hover:border-[#EA001E] text-[#EA001E] text-[10px] font-bold">Delete</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  },
+
+  async adjustSettingsPrice(productId, delta) {
+    const p = this.productsList.find(x => String(x.id) === String(productId));
+    if (!p) return;
+    const newPrice = Math.max(0, Number(p.price || 0) + delta);
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...p, price: newPrice })
+      });
+      if (!res.ok) throw new Error('Failed to update price');
+      p.price = newPrice;
+      try { localStorage.setItem('taypee_products_cache', JSON.stringify(this.productsList)); } catch (_) {}
+      this.renderSettingsCatalog();
+      this.renderPOSProductsGrid();
+      if (window.SoundEngine) SoundEngine.beep();
+    } catch (e) {
+      alert('❌ ' + e.message);
+    }
+  },
+
+  async applySettingsBulkPrice() {
+    const category = document.getElementById('settings-bulk-cat')?.value || 'All';
+    const mode = document.getElementById('settings-bulk-mode')?.value || 'percent';
+    const amount = parseFloat(document.getElementById('settings-bulk-amount')?.value);
+    if (isNaN(amount) || amount === 0) {
+      return alert('Please enter a valid non-zero amount (e.g. 10 or -10).');
+    }
+    if (!confirm(`Adjust prices for "${category}" by ${amount > 0 ? '+' : ''}${amount}${mode === 'percent' ? '%' : '₹'}?`)) return;
+    try {
+      const res = await fetch('/api/products/bulk-price-adjust', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, mode, amount })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Bulk price update failed');
+      if (window.SoundEngine) SoundEngine.success();
+      await this.loadProducts();
+      alert(`✅ Updated ${data.updated_count} items!`);
     } catch (e) {
       alert('❌ ' + e.message);
     }
