@@ -1,8 +1,10 @@
 const AdminConsole = {
   currentUser: null,
   usersList: [],
+  productsList: [],
   logsList: [],
   editingUserId: null,
+  editingProductId: null,
   pendingUsername: null,
   challengeId: null,
 
@@ -194,7 +196,7 @@ const AdminConsole = {
 
   // ==================== CONSOLE DATA & SECTIONS ====================
   switchSection(section) {
-    ['users', 'security', 'cloud', 'logs'].forEach(s => {
+    ['users', 'catalog', 'security', 'cloud', 'logs'].forEach(s => {
       document.getElementById(`atab-${s}`)?.classList.toggle('hidden', s !== section);
       document.getElementById(`atab-btn-${s}`)?.classList.toggle('active', s === section);
     });
@@ -202,9 +204,10 @@ const AdminConsole = {
 
   async loadOverview() {
     try {
-      const [ovRes, usersRes] = await Promise.all([
+      const [ovRes, usersRes, prodRes] = await Promise.all([
         this.apiFetch('/api/system/admin-overview'),
-        this.apiFetch('/api/auth/users')
+        this.apiFetch('/api/auth/users'),
+        this.apiFetch('/api/products')
       ]);
 
       if (ovRes.status === 401 || ovRes.status === 403) {
@@ -214,6 +217,7 @@ const AdminConsole = {
 
       const ov = await ovRes.json();
       this.usersList = await usersRes.json();
+      this.productsList = prodRes.ok ? await prodRes.json() : [];
       this.logsList = ov.recent_logs || [];
 
       // KPIs
@@ -243,6 +247,8 @@ const AdminConsole = {
       document.getElementById('toggle-auth-enabled').checked = ov.auth_config?.auth_enabled !== false;
 
       this.renderUsers();
+      this.populateCategoryFilters();
+      this.renderCatalog();
       this.renderBackups(ov.backups || []);
       this.renderLogs();
       if (window.lucide) window.lucide.createIcons();
@@ -321,6 +327,190 @@ const AdminConsole = {
         <td class="py-2 px-4 font-mono text-[11px] text-[#706E6B]">${l.user || 'system'}</td>
       </tr>
     `).join('');
+  },
+
+  // ==================== SERVICES & PRICE RATE MANAGER ====================
+  populateCategoryFilters() {
+    const cats = [...new Set((this.productsList || []).map(p => p.category).filter(Boolean))].sort();
+    const opts = '<option value="All">All Categories</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    const bulkSel = document.getElementById('bulk-price-category');
+    const filterSel = document.getElementById('catalog-filter-category');
+    const datalist = document.getElementById('modal-prod-cat-list');
+    if (bulkSel) bulkSel.innerHTML = opts;
+    if (filterSel) filterSel.innerHTML = opts;
+    if (datalist) datalist.innerHTML = cats.map(c => `<option value="${c}">`).join('');
+  },
+
+  renderCatalog() {
+    const tbody = document.getElementById('admin-catalog-tbody');
+    if (!tbody) return;
+    const q = (document.getElementById('catalog-search-input')?.value || '').toLowerCase().trim();
+    const cat = document.getElementById('catalog-filter-category')?.value || 'All';
+
+    const filtered = (this.productsList || []).filter(p => {
+      if (cat !== 'All' && p.category !== cat) return false;
+      if (q) {
+        const hay = `${p.name || ''} ${p.category || ''} ${p.id || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const badge = document.getElementById('catalog-count-badge');
+    if (badge) badge.textContent = `${filtered.length} items`;
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-[#706E6B]">No services or products found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(p => {
+      const pid = String(p.id || '').replace(/'/g, "\\'");
+      const price = Number(p.price || 0);
+      return `
+        <tr class="hover:bg-[#F8FAFC]">
+          <td class="py-2 px-4 font-bold text-[#181818]">
+            <div>${p.name || '—'}</div>
+            <div class="text-[10px] font-mono text-[#706E6B]">${p.id || ''} • ${p.duration_mins || 30}m</div>
+          </td>
+          <td class="py-2 px-4 text-[#3E3E3C]">${p.category || 'General'}</td>
+          <td class="py-2 px-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${p.type === 'product' ? 'bg-[#FFF4E8] text-[#DD7A00]' : 'bg-[#EBF7FE] text-[#0176D3]'}">${p.type || 'service'}</span></td>
+          <td class="py-2 px-4">
+            <div class="flex items-center gap-1">
+              <button onclick="AdminConsole.adjustPrice('${pid}', -50)" class="px-1.5 py-1 rounded bg-[#FDF3F2] hover:bg-[#EA001E] text-[#EA001E] hover:text-white font-mono text-[10px] font-bold border border-[#FAC7C3]" title="Decrease ₹50">-50</button>
+              <span class="font-mono font-black text-sm text-[#2E844A] min-w-[58px] text-center">₹${price.toFixed(0)}</span>
+              <button onclick="AdminConsole.adjustPrice('${pid}', 50)" class="px-1.5 py-1 rounded bg-[#EBF5EE] hover:bg-[#2E844A] text-[#2E844A] hover:text-white font-mono text-[10px] font-bold border border-[#A3D9B5]" title="Increase ₹50">+50</button>
+            </div>
+          </td>
+          <td class="py-2 px-4 text-right space-x-1 whitespace-nowrap">
+            <button onclick="AdminConsole.openEditProductModal('${pid}')" class="px-2 py-1 rounded bg-white border border-[#DDDBDA] hover:border-[#0176D3] text-[#0176D3] text-[11px] font-semibold">Edit</button>
+            <button onclick="AdminConsole.deleteProduct('${pid}')" class="px-2 py-1 rounded bg-white border border-[#DDDBDA] hover:border-[#EA001E] text-[#EA001E] text-[11px] font-semibold">Delete</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  },
+
+  async adjustPrice(productId, delta) {
+    const p = this.productsList.find(x => String(x.id) === String(productId));
+    if (!p) return;
+    const newPrice = Math.max(0, Number(p.price || 0) + delta);
+    try {
+      const res = await this.apiFetch(`/api/products/${productId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...p, price: newPrice })
+      });
+      if (!res.ok) throw new Error('Failed to update price');
+      p.price = newPrice;
+      this.renderCatalog();
+      this.showToast(`${p.name} price updated to ₹${newPrice}`);
+    } catch (e) {
+      this.showToast(e.message, true);
+    }
+  },
+
+  async applyBulkPrice() {
+    const category = document.getElementById('bulk-price-category')?.value || 'All';
+    const mode = document.getElementById('bulk-price-mode')?.value || 'percent';
+    const amount = parseFloat(document.getElementById('bulk-price-amount')?.value);
+    if (isNaN(amount) || amount === 0) {
+      return this.showToast('Enter a valid non-zero amount (e.g. 10 or -10).', true);
+    }
+    if (!confirm(`Adjust prices for "${category}" by ${amount > 0 ? '+' : ''}${amount}${mode === 'percent' ? '%' : '₹'}?`)) return;
+    try {
+      const res = await this.apiFetch('/api/products/bulk-price-adjust', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, mode, amount })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Bulk adjustment failed');
+      this.showToast(`Updated ${data.updated_count} items!`);
+      await this.loadOverview();
+    } catch (e) {
+      this.showToast(e.message, true);
+    }
+  },
+
+  openAddProductModal() {
+    this.editingProductId = null;
+    document.getElementById('admin-product-modal-title').textContent = 'Add New Service / Product';
+    document.getElementById('modal-prod-name').value = '';
+    document.getElementById('modal-prod-type').value = 'service';
+    document.getElementById('modal-prod-price').value = '';
+    document.getElementById('modal-prod-category').value = 'Male - Men Essential';
+    document.getElementById('modal-prod-duration').value = '30';
+    document.getElementById('admin-product-modal').classList.remove('hidden');
+  },
+
+  openEditProductModal(productId) {
+    const p = this.productsList.find(x => String(x.id) === String(productId));
+    if (!p) return;
+    this.editingProductId = productId;
+    document.getElementById('admin-product-modal-title').textContent = `Edit ${p.name}`;
+    document.getElementById('modal-prod-name').value = p.name || '';
+    document.getElementById('modal-prod-type').value = p.type || 'service';
+    document.getElementById('modal-prod-price').value = p.price || 0;
+    document.getElementById('modal-prod-category').value = p.category || '';
+    document.getElementById('modal-prod-duration').value = p.duration_mins || 30;
+    document.getElementById('admin-product-modal').classList.remove('hidden');
+  },
+
+  closeProductModal() {
+    document.getElementById('admin-product-modal').classList.add('hidden');
+  },
+
+  async saveProduct() {
+    const name = document.getElementById('modal-prod-name').value.trim();
+    const type = document.getElementById('modal-prod-type').value;
+    const price = parseFloat(document.getElementById('modal-prod-price').value);
+    const category = document.getElementById('modal-prod-category').value.trim() || 'General';
+    const duration_mins = parseInt(document.getElementById('modal-prod-duration').value, 10) || 30;
+
+    if (!name || isNaN(price) || price < 0) {
+      return alert('Please enter a valid service name and price.');
+    }
+
+    try {
+      const isEdit = Boolean(this.editingProductId);
+      const existing = isEdit ? (this.productsList.find(x => String(x.id) === String(this.editingProductId)) || {}) : {};
+      const url = isEdit ? `/api/products/${this.editingProductId}` : '/api/products';
+      const method = isEdit ? 'PUT' : 'POST';
+      const payload = {
+        ...existing,
+        name,
+        type,
+        price,
+        category,
+        duration_mins
+      };
+      const res = await this.apiFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to save item.');
+      this.closeProductModal();
+      this.showToast(isEdit ? `${name} updated!` : `${name} added to catalog!`);
+      await this.loadOverview();
+    } catch (e) {
+      alert('❌ ' + e.message);
+    }
+  },
+
+  async deleteProduct(productId) {
+    if (!confirm('Delete this service/product permanently?')) return;
+    try {
+      const res = await this.apiFetch(`/api/products/${productId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to delete item.');
+      this.showToast('Service/Product deleted.');
+      await this.loadOverview();
+    } catch (e) {
+      this.showToast(e.message, true);
+    }
   },
 
   // ==================== ACTIONS ====================

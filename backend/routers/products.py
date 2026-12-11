@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from typing import List, Optional, Literal
 from backend.database import load_json, save_json, log_activity
@@ -171,3 +171,41 @@ def delete_product(product_id: str):
 
     log_activity("PRODUCT_DELETE", f"Deleted product: {product_id}")
     return {"status": "success", "deleted_id": product_id}
+
+
+class BulkPriceAdjustSchema(BaseModel):
+    category: str = "All"
+    mode: Literal["percent", "flat"] = "percent"
+    amount: float  # Positive to increase, negative to decrease
+
+
+@router.post("/bulk-price-adjust")
+def bulk_price_adjust(payload: BulkPriceAdjustSchema, request: Request):
+    """Adjusts prices up or down across All items or a specific Category (Admin only)."""
+    from backend.routers.auth import get_request_user
+    user = get_request_user(request)
+    if not user or user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only Administrator can bulk-adjust prices.")
+
+    products = load_json("products", [])
+    updated_count = 0
+    for p in products:
+        if payload.category != "All" and p.get("category") != payload.category:
+            continue
+        old_price = float(p.get("price", 0.0))
+        if payload.mode == "percent":
+            new_price = round(old_price * (1.0 + payload.amount / 100.0), 0)
+        else:
+            new_price = round(old_price + payload.amount, 0)
+        p["price"] = max(0.0, float(new_price))
+        updated_count += 1
+
+    if updated_count > 0:
+        save_json("products", products)
+        log_activity(
+            "BULK_PRICE_ADJUST",
+            f"Adjusted {updated_count} items ({payload.category}) by {payload.amount:+} ({payload.mode})",
+            user=user.get("username", "Admin")
+        )
+
+    return {"status": "success", "updated_count": updated_count}
