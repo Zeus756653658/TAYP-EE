@@ -53,7 +53,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   
   <!-- Enterprise UI CSS -->
-  <link rel="stylesheet" href="/css/custom.css?v=2.2.2">
+  <link rel="stylesheet" href="/css/custom.css?v=2.3.3">
 
   <!-- Immediate Session Check to prevent login screen flash on page reload -->
   <script>
@@ -2161,59 +2161,21 @@
     </div>
   </div>
 
-  <!-- FULLSCREEN SCHEDULED MAINTENANCE OVERLAY (Minimalist Sage Timeline) -->
-  <div id="maintenance-fullscreen-overlay" class="hidden maint-minimal-overlay fixed inset-0 z-50 grid place-items-center p-6 select-none overflow-y-auto">
-    <main class="max-w-[520px] w-full py-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <span id="maintenance-overlay-window" class="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full border" style="border-color: var(--m-line); color: var(--m-soft);">
-          SCHEDULED DAILY WINDOW (12:30 AM - 1:00 AM)
-        </span>
-        <span class="font-mono text-sm font-semibold" style="color: var(--m-accent);">
-          <span id="maint-clock-digits">--:--</span> remaining
-        </span>
+  <!-- FULLSCREEN SCHEDULED MAINTENANCE OVERLAY (CLI Terminal UI) -->
+  <div id="maintenance-fullscreen-overlay" class="hidden maint-cli-overlay fixed inset-0 z-50 grid place-items-center p-6 select-none overflow-y-auto">
+    <main class="max-w-[620px] w-full py-4">
+      <div class="maint-cli-log">
+        <p><span class="maint-cli-c">$</span> status --service tayp-ee <span id="maintenance-overlay-window" class="maint-cli-d"></span></p>
+        <p class="maint-cli-d" id="maint-clock-start-label">Maintenance started at scheduled window</p>
+        <p class="maint-cli-bar" id="maint-cli-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">[░░░░░░░░░░░░░░░░░░░░] 0%</p>
+        <ol class="maint-cli-steps" id="maint-cli-steps"></ol>
+        <p class="maint-cli-d maint-cli-cur"><span id="maint-clock-end-label">Expected back soon</span> • <span id="maint-clock-digits">--:--</span> remaining </p>
       </div>
-
-      <h1 class="text-[28px] sm:text-[34px] font-semibold leading-tight m-0 mb-2" style="color: var(--m-ink);">
-        Maintenance in progress
-      </h1>
-      <p class="text-[16px] m-0 leading-relaxed" style="color: var(--m-soft);">
-        We’re running scheduled database backup &amp; cloud sync. Here’s where things stand.
-      </p>
-
-      <div class="maint-bar mt-7 mb-2" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-        <i id="maint-progress-bar" style="width: 10%"></i>
-      </div>
-      <div class="flex items-center justify-between text-[14px]" style="color: var(--m-soft);">
-        <span id="maint-status-summary">Starting maintenance...</span>
-        <span id="maint-progress-text" class="font-mono font-semibold" style="color: var(--m-ink);">0%</span>
-      </div>
-
-      <ol class="maint-timeline text-[16px]">
-        <li id="maint-step-1" class="done">
-          <b class="block font-semibold" style="color: var(--m-ink);">Back up your data</b>
-          <span id="maint-clock-start-label" class="text-[14px]" style="color: var(--m-soft);">Started at scheduled window</span>
-        </li>
-        <li id="maint-step-2" class="now">
-          <b class="block font-semibold" style="color: var(--m-ink);">Upgrade &amp; sync the database</b>
-          <span id="maint-step-2-desc" class="text-[14px]" style="color: var(--m-soft);">In progress</span>
-        </li>
-        <li id="maint-step-3">
-          <b class="block font-semibold" style="color: var(--m-ink);">Test every service</b>
-          <span id="maint-step-3-desc" class="text-[14px]" style="color: var(--m-soft);">Up next</span>
-        </li>
-        <li id="maint-step-4">
-          <b class="block font-semibold" style="color: var(--m-ink);">Bring TAYP EE back online</b>
-          <span id="maint-clock-end-label" class="text-[14px]" style="color: var(--m-soft);">Unlocks automatically</span>
-        </li>
-      </ol>
-
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--m-line);">
-        <p class="text-[14px] m-0" style="color: var(--m-soft);">
-          Your account and saved data won’t change.
-        </p>
-        <button onclick="MaintenanceEngine.emergencyBypass()" class="text-[12px] font-semibold underline cursor-pointer self-start sm:self-auto" style="color: var(--m-accent);">
-          Emergency Bypass (PIN)
-        </button>
+      <h1 class="text-[22px] font-bold m-0 mb-2">The app is offline for maintenance</h1>
+      <p class="maint-cli-d m-0 mb-5 max-w-[56ch]">We’re upgrading the system &amp; syncing Supabase cloud. Your account and saved data are safe.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="maint-cli-btn" onclick="location.reload()">Reload page</button>
+        <button type="button" class="maint-cli-btn-ghost" onclick="MaintenanceEngine.emergencyBypass()">Emergency Bypass (PIN)</button>
       </div>
     </main>
   </div>
@@ -2769,7 +2731,7 @@
   <!-- SCRIPTS -->
   <script src="/js/sound.js?v=2.2.0"></script>
   <script src="/js/print.js?v=2.2.0"></script>
-  <script src="/js/maintenance.js?v=2.2.2"></script>
+  <script src="/js/maintenance.js?v=2.3.3"></script>
   <script src="/js/pos.js?v=2.2.0"></script>
   <script src="/js/auth.js?v=2.2.0"></script>
   <script src="/js/app.js?v=2.3.2"></script>

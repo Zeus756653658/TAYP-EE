@@ -6,10 +6,21 @@ const MaintenanceEngine = {
   warningShown: false,
   timerInterval: null,
 
+  cliDotFrame: 0,
+
   init() {
     this.pollStatus();
     setInterval(() => this.pollStatus(), 6000);
     setInterval(() => this.updateClock(), 1000);
+    setInterval(() => this.animateCliDots(), 350);
+  },
+
+  animateCliDots() {
+    const spin = document.querySelector('#maint-cli-steps li.now .tag');
+    if (!spin) return;
+    this.cliDotFrame = (this.cliDotFrame + 1) % 4;
+    const k = this.cliDotFrame;
+    spin.textContent = `[${'.'.repeat(k + 1)}${' '.repeat(3 - k)}]`;
   },
 
   async pollStatus() {
@@ -77,33 +88,37 @@ const MaintenanceEngine = {
     }
 
     if (startLbl && this.statusData?.window_start_display) {
-      startLbl.textContent = `Started at ${this.statusData.window_start_display}`;
+      startLbl.textContent = `Maintenance started at ${this.statusData.window_start_display} IST`;
     }
     if (endLbl && this.statusData?.window_end_display) {
-      endLbl.textContent = `Expected by ${this.statusData.window_end_display} IST`;
+      endLbl.textContent = `Expected back at ${this.statusData.window_end_display} IST`;
     }
 
-    // Update minimalist timeline stepper & summary text
-    const summaryEl = document.getElementById('maint-status-summary');
-    const step2 = document.getElementById('maint-step-2');
-    const step3 = document.getElementById('maint-step-3');
-    const step4 = document.getElementById('maint-step-4');
-    const step2Desc = document.getElementById('maint-step-2-desc');
-    const step3Desc = document.getElementById('maint-step-3-desc');
-
-    if (summaryEl) {
-      if (pct < 25) summaryEl.textContent = 'Just getting started...';
-      else if (pct < 65) summaryEl.textContent = 'About halfway done';
-      else if (pct < 95) summaryEl.textContent = 'More than halfway — verifying services';
-      else summaryEl.textContent = 'Almost done — bringing app back online';
+    // Update CLI ASCII progress bar [██████████░░░░░░░░░░] 50%
+    const cliBar = document.getElementById('maint-cli-bar');
+    if (cliBar) {
+      const W = 20;
+      const filled = Math.round((pct / 100) * W);
+      cliBar.textContent = `[${'█'.repeat(filled)}${'░'.repeat(W - filled)}] ${pct}%`;
+      cliBar.setAttribute('aria-valuenow', pct);
     }
 
-    if (step2 && step3 && step4) {
-      step2.className = pct >= 45 ? 'done' : 'now';
-      step3.className = pct >= 80 ? 'done' : (pct >= 45 ? 'now' : '');
-      step4.className = pct >= 80 ? 'now' : '';
-      if (step2Desc) step2Desc.textContent = pct >= 45 ? 'Completed' : 'In progress';
-      if (step3Desc) step3Desc.textContent = pct >= 80 ? 'Completed' : (pct >= 45 ? 'In progress' : 'Up next');
+    // Update CLI steps dynamically
+    const cliSteps = document.getElementById('maint-cli-steps');
+    if (cliSteps) {
+      const endTime = this.statusData?.window_end_display || 'soon';
+      const startTime = this.statusData?.window_start_display || 'start';
+      const steps = [
+        ['Back up your data', 'done', startTime],
+        ['Migrate & sync Supabase', pct >= 35 ? 'done' : 'now', pct >= 35 ? 'ok' : ''],
+        ['Restart POS services', pct >= 65 ? 'done' : (pct >= 35 ? 'now' : 'next'), pct >= 65 ? 'ok' : ''],
+        ['Test every service', pct >= 88 ? 'done' : (pct >= 65 ? 'now' : 'next'), pct >= 88 ? 'ok' : ''],
+        ['Bring the app back online', pct >= 88 ? 'now' : 'next', `~${endTime}`]
+      ];
+      cliSteps.innerHTML = steps.map(s => {
+        const tag = s[1] === 'done' ? '[done]' : (s[1] === 'now' ? '[....]' : '[next]');
+        return `<li class="${s[1]}"><span class="tag">${tag}</span><span>${s[0]}</span><span class="maint-cli-d">${s[2]}</span></li>`;
+      }).join('');
     }
 
     // Update top header badge as well
