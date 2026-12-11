@@ -2184,45 +2184,6 @@
     </div>
   </div>
 
-  <!-- FULLSCREEN ADMIN SELF-LOCK OVERLAY (Interactive Dark Terminal UI) -->
-  <div id="admin-selflock-overlay" class="hidden selflock-overlay fixed inset-0 z-50 grid place-items-center p-4 select-none">
-    <div class="selflock-term">
-      <header class="selflock-header">
-        <span class="selflock-st"><i class="selflock-dot"></i>app.status: <b>offline</b> <span id="selflock-reason-tag" class="sl-d"></span></span>
-        <span id="selflock-clk"></span>
-        <button type="button" onclick="MaintenanceEngine.emergencyBypass()">bypass</button>
-        <button type="button" onclick="location.reload()">reload</button>
-      </header>
-      <div class="selflock-scr" id="selflock-scr">
-        <div id="selflock-out" role="log"></div>
-        <pre class="selflock-live" id="selflock-live" aria-hidden="true"></pre>
-      </div>
-      <label class="selflock-pr">
-        <span class="sl-c">$</span>
-        <input id="selflock-cmd" type="text" placeholder="type help (status, eta, notify <email>, bypass, clear, reload)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command">
-      </label>
-    </div>
-  </div>
-
-  <!-- FULLSCREEN SCHEDULED MAINTENANCE OVERLAY (CLI Terminal UI) -->
-  <div id="maintenance-fullscreen-overlay" class="hidden maint-cli-overlay fixed inset-0 z-50 grid place-items-center p-6 select-none overflow-y-auto">
-    <main class="max-w-[620px] w-full py-4">
-      <div class="maint-cli-log">
-        <p><span class="maint-cli-c">$</span> status --service tayp-ee <span id="maintenance-overlay-window" class="maint-cli-d"></span></p>
-        <p class="maint-cli-d" id="maint-clock-start-label">Maintenance started at scheduled window</p>
-        <p class="maint-cli-bar" id="maint-cli-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">[░░░░░░░░░░░░░░░░░░░░] 0%</p>
-        <ol class="maint-cli-steps" id="maint-cli-steps"></ol>
-        <p class="maint-cli-d maint-cli-cur"><span id="maint-clock-end-label">Expected back soon</span> • <span id="maint-clock-digits">--:--</span> remaining </p>
-      </div>
-      <h1 class="text-[22px] font-bold m-0 mb-2">The app is offline for maintenance</h1>
-      <p class="maint-cli-d m-0 mb-5 max-w-[56ch]">We’re upgrading the system &amp; syncing Supabase cloud. Your account and saved data are safe.</p>
-      <div class="flex flex-wrap items-center gap-3">
-        <button type="button" class="maint-cli-btn" onclick="location.reload()">Reload page</button>
-        <button type="button" class="maint-cli-btn-ghost" onclick="MaintenanceEngine.emergencyBypass()">Emergency Bypass (PIN)</button>
-      </div>
-    </main>
-  </div>
-
   <!-- ADD / EDIT CUSTOMER MODAL -->
   <div id="add-customer-modal" class="hidden fixed inset-0 bg-[#000000]/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white w-full max-w-md rounded border border-[#DDDBDA] shadow-2xl p-4 sm:p-5 space-y-2.5 max-h-[92vh] overflow-y-auto">
@@ -2727,6 +2688,45 @@
   </nav>
 
   </div><!-- /#app-shell -->
+
+  <!-- FULLSCREEN ADMIN SELF-LOCK OVERLAY (Interactive Dark Terminal UI, Outside #app-shell) -->
+  <div id="admin-selflock-overlay" class="hidden selflock-overlay fixed inset-0 z-[150] grid place-items-center p-4 select-none">
+    <div class="selflock-term">
+      <header class="selflock-header">
+        <span class="selflock-st"><i class="selflock-dot"></i>app.status: <b>offline</b> <span id="selflock-reason-tag" class="sl-d"></span></span>
+        <span id="selflock-clk"></span>
+        <button type="button" onclick="MaintenanceEngine.emergencyBypass()">bypass</button>
+        <button type="button" onclick="location.reload()">reload</button>
+      </header>
+      <div class="selflock-scr" id="selflock-scr">
+        <div id="selflock-out" role="log"></div>
+        <pre class="selflock-live" id="selflock-live" aria-hidden="true"></pre>
+      </div>
+      <label class="selflock-pr">
+        <span class="sl-c">$</span>
+        <input id="selflock-cmd" type="text" placeholder="type help (status, eta, notify <email>, bypass, clear, reload)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command">
+      </label>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN SCHEDULED MAINTENANCE OVERLAY (CLI Terminal UI, Outside #app-shell) -->
+  <div id="maintenance-fullscreen-overlay" class="hidden maint-cli-overlay fixed inset-0 z-[150] grid place-items-center p-6 select-none overflow-y-auto">
+    <main class="max-w-[620px] w-full py-4">
+      <div class="maint-cli-log">
+        <p><span class="maint-cli-c">$</span> status --service tayp-ee <span id="maintenance-overlay-window" class="maint-cli-d"></span></p>
+        <p class="maint-cli-d" id="maint-clock-start-label">Maintenance started at scheduled window</p>
+        <p class="maint-cli-bar" id="maint-cli-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">[░░░░░░░░░░░░░░░░░░░░] 0%</p>
+        <ol class="maint-cli-steps" id="maint-cli-steps"></ol>
+        <p class="maint-cli-d maint-cli-cur"><span id="maint-clock-end-label">Expected back soon</span> • <span id="maint-clock-digits">--:--</span> remaining </p>
+      </div>
+      <h1 class="text-[22px] font-bold m-0 mb-2">The app is offline for maintenance</h1>
+      <p class="maint-cli-d m-0 mb-5 max-w-[56ch]">We’re upgrading the system &amp; syncing Supabase cloud. Your account and saved data are safe.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="maint-cli-btn" onclick="location.reload()">Reload page</button>
+        <button type="button" class="maint-cli-btn-ghost" onclick="MaintenanceEngine.emergencyBypass()">Emergency Bypass (PIN)</button>
+      </div>
+    </main>
+  </div>
 
   <!-- ==================== INACTIVITY / IDLE TIMEOUT MODAL ("Are You There ?") ==================== -->
   <div id="idle-timeout-modal" class="hidden fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-200">
