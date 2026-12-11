@@ -55,11 +55,23 @@
   <!-- Enterprise UI CSS -->
   <link rel="stylesheet" href="/css/custom.css?v=2.4.0">
 
-  <!-- Immediate Session Check to prevent login screen flash on page reload -->
+  <!-- Immediate Session & Maintenance Lock Check to prevent screen flash on page reload -->
   <script>
     if (localStorage.getItem('taypee_auth_token')) {
       document.documentElement.classList.add('auth-token-present');
     }
+    try {
+      var mRaw = localStorage.getItem('taypee_maint_lock');
+      if (mRaw) {
+        var m = JSON.parse(mRaw);
+        if (m && m.in_maintenance && (!m.end_ms || m.end_ms > Date.now())) {
+          document.documentElement.classList.add('maint-lock-active');
+          if (m.lock_mode === 'self_lock') {
+            document.documentElement.classList.add('maint-selflock-active');
+          }
+        }
+      }
+    } catch (_) {}
   </script>
   <style>
     /* Keep login gate hidden while validating valid token on reload */
@@ -68,6 +80,17 @@
     }
     html.auth-token-present #app-shell {
       display: flex !important;
+    }
+    /* Zero-flash Maintenance / Self-Lock on reload */
+    html.maint-lock-active #app-shell,
+    html.maint-lock-active #auth-login-gate {
+      display: none !important;
+    }
+    html.maint-selflock-active #admin-selflock-overlay {
+      display: grid !important;
+    }
+    html.maint-lock-active:not(.maint-selflock-active) #maintenance-fullscreen-overlay {
+      display: grid !important;
     }
   </style>
 </head>
@@ -2751,7 +2774,7 @@
   <!-- SCRIPTS -->
   <script src="/js/sound.js?v=2.2.0"></script>
   <script src="/js/print.js?v=2.2.0"></script>
-  <script src="/js/maintenance.js?v=2.4.0"></script>
+  <script src="/js/maintenance.js?v=2.4.1"></script>
   <script src="/js/pos.js?v=2.2.0"></script>
   <script src="/js/auth.js?v=2.2.0"></script>
   <script src="/js/app.js?v=2.3.4"></script>

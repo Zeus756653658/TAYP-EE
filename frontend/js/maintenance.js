@@ -192,13 +192,25 @@ const MaintenanceEngine = {
     // 2. Full Maintenance Lock Overlays (Self-Lock Dark Terminal vs Scheduled CLI)
     const selfLockOverlay = document.getElementById('admin-selflock-overlay');
     if (data.in_maintenance) {
+      // Persist lock state in localStorage so reloads have 0ms POS flash
+      try {
+        localStorage.setItem('taypee_maint_lock', JSON.stringify({
+          in_maintenance: true,
+          lock_mode: data.lock_mode || 'scheduled',
+          end_ms: data.self_lock_end_ms || 0
+        }));
+      } catch (_) {}
+      document.documentElement.classList.add('maint-lock-active');
+
       if (data.lock_mode === 'self_lock') {
+        document.documentElement.classList.add('maint-selflock-active');
         if (overlay) overlay.classList.add('hidden');
         if (selfLockOverlay) {
           selfLockOverlay.classList.remove('hidden');
           this.startSelfLockTerminal(data);
         }
       } else {
+        document.documentElement.classList.remove('maint-selflock-active');
         if (selfLockOverlay) selfLockOverlay.classList.add('hidden');
         this.selfLockBooted = false;
         if (overlay) {
@@ -211,6 +223,8 @@ const MaintenanceEngine = {
         }
       }
     } else {
+      try { localStorage.removeItem('taypee_maint_lock'); } catch (_) {}
+      document.documentElement.classList.remove('maint-lock-active', 'maint-selflock-active');
       if (overlay) overlay.classList.add('hidden');
       if (selfLockOverlay) selfLockOverlay.classList.add('hidden');
       this.selfLockBooted = false;
@@ -239,6 +253,8 @@ const MaintenanceEngine = {
       }
       const overlay = document.getElementById('maintenance-fullscreen-overlay');
       const selfLockOverlay = document.getElementById('admin-selflock-overlay');
+      try { localStorage.removeItem('taypee_maint_lock'); } catch (_) {}
+      document.documentElement.classList.remove('maint-lock-active', 'maint-selflock-active');
       if (overlay) overlay.classList.add('hidden');
       if (selfLockOverlay) selfLockOverlay.classList.add('hidden');
       alert("Emergency Counter Bypass Active. Please complete urgent billing.");
@@ -390,3 +406,10 @@ const MaintenanceEngine = {
     live.textContent = `[${SP.charAt(this.selfLockSp++ % 4)}] ${task}\n    [${'█'.repeat(k)}${'░'.repeat(W - k)}] ${Math.round(p * 100)}%  ETA ${this._slPad(Math.floor(s / 3600))}:${this._slPad(Math.floor((s % 3600) / 60))}:${this._slPad(s % 60)}`;
   }
 };
+
+// Poll immediately on script load (don't wait for App.init's other APIs)
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => MaintenanceEngine.pollStatus());
+} else {
+  MaintenanceEngine.pollStatus();
+}
