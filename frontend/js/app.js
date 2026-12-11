@@ -314,8 +314,6 @@ const App = {
       }
       this.renderPOSCategories();
       this.renderPOSProductsGrid();
-      this.populateSettingsCatalogFilters();
-      this.renderSettingsCatalog();
       if (window.POS && typeof POS.renderCart === 'function') POS.renderCart();
     }
     if (tabId === 'dashboard') this.loadDashboardStats();
@@ -327,6 +325,8 @@ const App = {
     if (tabId === 'maintenance') this.loadBackups();
     if (tabId === 'settings') {
       this.populateSettingsForm();
+      this.populateSettingsCatalogFilters();
+      this.renderSettingsCatalog();
     }
 
     if (window.lucide) window.lucide.createIcons();
@@ -590,6 +590,8 @@ const App = {
           this.productsList = parsed;
           this.renderPOSCategories();
           this.renderPOSProductsGrid();
+          this.populateSettingsCatalogFilters();
+          this.renderSettingsCatalog();
           hadCache = true;
         }
       }
