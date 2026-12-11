@@ -1,6 +1,6 @@
 // Main Application State & View Controller
 const App = {
-  version: '0.1.0 BETA',
+  version: '2.0.0.000 BETA',
   build: '2026.11.20-b1',
   currentTab: 'pos',
   productsList: [],

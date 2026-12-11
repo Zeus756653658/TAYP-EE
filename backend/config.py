@@ -88,6 +88,6 @@ if not os.getenv("AUTH_SECRET_KEY", "").strip():
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8080"))
 APP_NAME = os.getenv("APP_NAME", "TAYP EE — Cloud POS & Business Suite")
-APP_VERSION = os.getenv("APP_VERSION", "v2.0 BETA")
+APP_VERSION = os.getenv("APP_VERSION", "v2.0.0.000 BETA")
 APP_VERSION_STAGE = "BETA"
 APP_BUILD = "2026.12.11-b2"

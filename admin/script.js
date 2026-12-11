@@ -240,7 +240,7 @@ const AdminConsole = {
       document.getElementById('kpi-maint-status').innerHTML = maint.in_maintenance
         ? '<span class="text-[#EA001E]">Locked</span>'
         : '<span class="text-[#2E844A]">Online</span>';
-      document.getElementById('kpi-maint-sub').textContent = `${ov.version?.version || 'v2.0 BETA'} • ${maint.next_window_label || 'IST Schedule'}`;
+      document.getElementById('kpi-maint-sub').textContent = `${ov.version?.version || 'v2.0.0.000 BETA'} • ${maint.next_window_label || 'IST Schedule'}`;
 
       // Toggles
       document.getElementById('toggle-closed-beta').checked = Boolean(ov.auth_config?.closed_beta_lock);

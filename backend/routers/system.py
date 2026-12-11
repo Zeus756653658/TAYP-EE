@@ -246,7 +246,7 @@ def get_system_version_info():
         "version": APP_VERSION,
         "stage": APP_VERSION_STAGE,
         "build": APP_BUILD,
-        "semver": "2.0.0",
+        "semver": "2.0.0.000",
         "channel": "Closed Beta Channel",
         "release_date": "2026-12-11",
         "status": "up_to_date"
