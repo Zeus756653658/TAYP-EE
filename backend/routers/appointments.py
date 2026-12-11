@@ -20,11 +20,19 @@ class AppointmentSchema(BaseModel):
 class PublicBookingSchema(BaseModel):
     customer_name: str
     customer_phone: str
-    service_name: str
+    service_name: Optional[str] = ""
+    services: Optional[List[str]] = None
+    total_price: Optional[float] = 0.0
+    total_duration_mins: Optional[int] = 0
     staff_name: Optional[str] = "Any Available Stylist"
     appointment_date: str
     appointment_time: str
     notes: Optional[str] = ""
+
+
+class PublicCancelSchema(BaseModel):
+    id: str
+    phone: str
 
 @router.get("/booking-catalog")
 def get_booking_catalog():
@@ -63,31 +71,108 @@ def get_booking_catalog():
         "staff": active_staff
     }
 
+@router.get("/booked-slots")
+def get_booked_slots(date: str = Query(...), staff_name: Optional[str] = Query(None)):
+    """Returns already-booked time slots for a given date (and optional stylist) to prevent double-booking."""
+    appointments = load_json("appointments", [])
+    target_date = date.strip()
+    target_staff = (staff_name or "").strip().lower()
+
+    booked = []
+    for a in appointments:
+        if a.get("appointment_date") != target_date:
+            continue
+        if a.get("status") in ("Cancelled", "Completed"):
+            continue
+        a_staff = (a.get("staff_name") or "").strip().lower()
+        if target_staff and target_staff != "any available stylist":
+            if a_staff != target_staff:
+                continue
+        slot = (a.get("appointment_time") or "").strip()
+        if slot and slot not in booked:
+            booked.append(slot)
+
+    return {"date": target_date, "staff_name": staff_name or "All", "booked_slots": booked}
+
+
+@router.get("/lookup")
+def lookup_appointments_by_phone(phone: str = Query(...)):
+    """Allows clients to check their upcoming appointments by 10-digit mobile number."""
+    clean = "".join(ch for ch in phone if ch.isdigit())[-10:]
+    if len(clean) < 10:
+        raise HTTPException(status_code=400, detail="Please enter a valid 10-digit mobile number.")
+
+    appointments = load_json("appointments", [])
+    matches = [
+        a for a in appointments
+        if "".join(ch for ch in str(a.get("customer_phone", "")) if ch.isdigit())[-10:] == clean
+    ]
+    return {"phone": clean, "appointments": matches[:15]}
+
+
+@router.post("/cancel-public")
+def public_cancel_appointment(payload: PublicCancelSchema):
+    """Allows a client to cancel their own appointment after verifying phone number."""
+    clean = "".join(ch for ch in payload.phone if ch.isdigit())[-10:]
+    appointments = load_json("appointments", [])
+    for a in appointments:
+        if a.get("id") == payload.id:
+            a_phone = "".join(ch for ch in str(a.get("customer_phone", "")) if ch.isdigit())[-10:]
+            if a_phone != clean:
+                raise HTTPException(status_code=403, detail="Phone number does not match this booking.")
+            a["status"] = "Cancelled"
+            save_json("appointments", appointments)
+            cloud_update_record("appointments", "id", payload.id, {"status": "Cancelled"})
+            log_activity("APPOINTMENT_PUBLIC_CANCEL", f"Client cancelled appointment {payload.id} ({clean})")
+            return {"status": "success", "appointment": a}
+    raise HTTPException(status_code=404, detail="Appointment not found.")
+
+
 @router.post("/book")
 def public_book_appointment(booking: PublicBookingSchema):
-    """Public standalone booking endpoint for clients/visitors."""
+    """Public standalone booking endpoint for clients/visitors (supports multiple services)."""
     name = booking.customer_name.strip()
     phone = booking.customer_phone.strip()
-    service = booking.service_name.strip()
+
+    svc_list = [s.strip() for s in (booking.services or []) if s and s.strip()]
+    service = ", ".join(svc_list) if svc_list else (booking.service_name or "").strip()
+
     date_str = booking.appointment_date.strip()
     time_str = booking.appointment_time.strip()
+    staff_str = (booking.staff_name or "Any Available Stylist").strip()
 
     if not name or not phone or not service or not date_str or not time_str:
         raise HTTPException(status_code=400, detail="Please fill all required booking details (Name, Phone, Service, Date, Time).")
 
     appointments = load_json("appointments", [])
+
+    # Double-booking guard for specific stylist
+    if staff_str.lower() != "any available stylist":
+        for existing in appointments:
+            if (
+                existing.get("appointment_date") == date_str
+                and existing.get("appointment_time") == time_str
+                and (existing.get("staff_name") or "").strip().lower() == staff_str.lower()
+                and existing.get("status") not in ("Cancelled", "Completed")
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{staff_str} is already booked at {time_str} on {date_str}. Please choose another time slot or stylist."
+                )
+
     apt_id = f"APT-{len(appointments) + 1001}"
+    notes_clean = (booking.notes or "").strip()
 
     data = {
         "id": apt_id,
         "customer_name": name,
         "customer_phone": phone,
         "service_name": service,
-        "staff_name": booking.staff_name or "Any Available Stylist",
+        "staff_name": staff_str,
         "appointment_date": date_str,
         "appointment_time": time_str,
         "status": "Confirmed",
-        "notes": (booking.notes or "").strip()
+        "notes": notes_clean
     }
 
     appointments.insert(0, data)
@@ -96,7 +181,12 @@ def public_book_appointment(booking: PublicBookingSchema):
 
     return {
         "status": "success",
-        "appointment": data,
+        "appointment": {
+            **data,
+            "services": svc_list or [service],
+            "total_price": booking.total_price or 0.0,
+            "total_duration_mins": booking.total_duration_mins or 0,
+        },
         "message": f"Appointment successfully confirmed for {name}! Reference: {apt_id}"
     }
 

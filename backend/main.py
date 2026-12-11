@@ -68,6 +68,9 @@ PUBLIC_API_PATHS = {
     "/api/system/version",
     "/api/ping",
     "/api/appointments/booking-catalog",
+    "/api/appointments/booked-slots",
+    "/api/appointments/lookup",
+    "/api/appointments/cancel-public",
     "/api/appointments/book"
 }
 

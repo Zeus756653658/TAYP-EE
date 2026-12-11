@@ -2256,32 +2256,39 @@ const App = {
     const apt = this.appointmentsList.find(a => a.id === aptId);
     if (!apt) return;
 
-    // Find or create product
-    let prod = this.productsList.find(p => p.name.toLowerCase() === apt.service_name.toLowerCase());
-    if (!prod) {
-      prod = {
-        id: 'SVC-APT',
-        name: apt.service_name,
-        category: 'Service',
-        type: 'service',
-        price: 350.0,
-        duration_mins: 30
-      };
-    }
-
+    // Support multi-service appointments (comma-separated)
+    const serviceNames = String(apt.service_name || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
     const matchedStaff = this.staffList.find(s => s.name === apt.staff_name);
-    POS.cart.push({
-      id: prod.id,
-      name: prod.name,
-      category: prod.category || 'Service',
-      type: prod.type || 'service',
-      price: prod.price,
-      quantity: 1,
-      staff_id: matchedStaff?.id || '',
-      staff_name: apt.staff_name || 'Staff',
-      staff_commission: matchedStaff ? (prod.price * (matchedStaff.base_commission || 20.0)) / 100.0 : 0.0,
-      discount_amount: 0.0,
-      total: prod.price
+
+    serviceNames.forEach((svcName, idx) => {
+      let prod = this.productsList.find(p => p.name.toLowerCase() === svcName.toLowerCase());
+      if (!prod) {
+        prod = {
+          id: `SVC-APT-${idx + 1}`,
+          name: svcName,
+          category: 'Service',
+          type: 'service',
+          price: 350.0,
+          duration_mins: 30
+        };
+      }
+
+      POS.cart.push({
+        id: prod.id,
+        name: prod.name,
+        category: prod.category || 'Service',
+        type: prod.type || 'service',
+        price: prod.price,
+        quantity: 1,
+        staff_id: matchedStaff?.id || '',
+        staff_name: apt.staff_name || 'Staff',
+        staff_commission: matchedStaff ? (prod.price * (matchedStaff.base_commission || 20.0)) / 100.0 : 0.0,
+        discount_amount: 0.0,
+        total: prod.price
+      });
     });
 
     let cust = this.customersList.find(c => c.phone === apt.customer_phone);
