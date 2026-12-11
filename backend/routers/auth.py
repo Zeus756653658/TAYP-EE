@@ -265,6 +265,14 @@ def ensure_default_users() -> List[Dict[str, Any]]:
             "role": "admin",
             "active": True,
             "is_env_admin": True,
+        },
+        {
+            "id": "USER-007",
+            "username": "xoxolegends1999@gmail.com",
+            "name": "Xoxo Legends Admin",
+            "role": "admin",
+            "active": True,
+            "is_env_admin": True,
         }
     ]
 
