@@ -348,5 +348,21 @@ otp-input input {
   animation: progress-stripes 1.2s linear infinite;
 }
 
+@keyframes maint-float-orb {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.45; }
+  50% { transform: translate(12px, -16px) scale(1.08); opacity: 0.7; }
+}
+.animate-maint-orb {
+  animation: maint-float-orb 7s ease-in-out infinite;
+}
+
+@keyframes maint-card-enter {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-maint-card {
+  animation: maint-card-enter 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 
 
