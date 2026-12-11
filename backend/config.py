@@ -13,11 +13,14 @@ REPASS_DIR = BASE_DIR / "repass"
 REGISTER_DIR = BASE_DIR / "register"
 APPOINTMENT_DIR = BASE_DIR / "appointment"
 
+ADMIN_DIR = BASE_DIR / "admin"
+
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 REPASS_DIR.mkdir(parents=True, exist_ok=True)
 REGISTER_DIR.mkdir(parents=True, exist_ok=True)
 APPOINTMENT_DIR.mkdir(parents=True, exist_ok=True)
+ADMIN_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _load_env_file(env_path: Path) -> None:
@@ -85,6 +88,6 @@ if not os.getenv("AUTH_SECRET_KEY", "").strip():
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8080"))
 APP_NAME = os.getenv("APP_NAME", "TAYP EE — Cloud POS & Business Suite")
-APP_VERSION = os.getenv("APP_VERSION", "0.1.0 BETA")
+APP_VERSION = os.getenv("APP_VERSION", "v2.0 BETA")
 APP_VERSION_STAGE = "BETA"
-APP_BUILD = "2026.11.20-b1"
+APP_BUILD = "2026.12.11-b2"

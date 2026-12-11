@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Console — TAYP EE Cloud Suite</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <link rel="stylesheet" href="/admin/style.css">
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP ADMIN HEADER -->
+  <header class="bg-[#001E42] text-white border-b border-[#0A2F5C] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-md">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-[#0176D3] flex items-center justify-center shadow-sm">
+        <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-sm tracking-wider uppercase">TAYP EE</span>
+          <span class="bg-[#FE9339]/25 text-[#FE9339] border border-[#FE9339]/50 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">v2.0 BETA</span>
+          <span class="bg-[#0176D3]/30 text-[#A8C7FA] border border-[#1B96FF]/40 text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Admin Console</span>
+        </div>
+        <p class="text-[11px] text-[#A8C7FA] hidden sm:block">Enterprise Control Center • Users, Closed Beta, Cloud &amp; Security</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span id="admin-user-badge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#032D60] border border-[#1B96FF]/30 text-[11px] font-semibold text-[#A8C7FA]">
+        <i data-lucide="user-check" class="w-3.5 h-3.5 text-[#4ADE80]"></i>
+        <span id="admin-user-email">Checking...</span>
+      </span>
+
+      <button id="admin-refresh-btn" onclick="AdminConsole.loadOverview()" class="hidden px-2.5 py-1.5 rounded bg-[#032D60] hover:bg-[#0176D3] text-xs font-semibold border border-[#1B96FF]/30 flex items-center gap-1.5 transition-all">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Refresh</span>
+      </button>
+
+      <a href="/" class="px-3 py-1.5 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm">
+        <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+        <span>Open POS</span>
+      </a>
+
+      <button id="admin-logout-btn" onclick="AdminConsole.logout()" class="hidden px-2.5 py-1.5 rounded bg-[#C23934]/20 hover:bg-[#C23934] text-[#FCA5A5] hover:text-white text-xs font-bold border border-[#C23934]/40 flex items-center gap-1 transition-all" title="Sign Out">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- AUTH GATE (SHOWN IF NOT LOGGED IN AS ADMIN) -->
+  <main id="admin-auth-gate" class="flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white border border-[#DDDBDA] rounded-xl shadow-xl overflow-hidden">
+      <div class="bg-[#001E42] text-white p-5 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-widest text-[#A8C7FA]">Restricted Portal</div>
+          <h1 class="text-base font-bold mt-0.5">Administrator Sign-In</h1>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-[#0176D3] flex items-center justify-center">
+          <i data-lucide="lock" class="w-5 h-5 text-white"></i>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div id="admin-login-msg" class="hidden p-3 rounded-lg text-xs font-semibold"></div>
+
+        <!-- Non-admin block message -->
+        <div id="admin-forbidden-box" class="hidden space-y-3 text-center py-2">
+          <div class="w-12 h-12 rounded-full bg-[#FDF3F2] text-[#EA001E] flex items-center justify-center mx-auto">
+            <i data-lucide="shield-alert" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-sm font-bold text-[#181818]">Administrator Role Required</h2>
+          <p class="text-xs text-[#706E6B]">Your current account does not have Administrator privileges. Please sign in with an Admin account (e.g. <code>taypeesales@gmail.com</code>).</p>
+          <div class="flex items-center justify-center gap-2 pt-2">
+            <a href="/" class="px-4 py-2 rounded bg-[#F3F3F3] hover:bg-[#E5E5E5] text-xs font-bold text-[#181818]">Back to POS</a>
+            <button onclick="AdminConsole.logout()" class="px-4 py-2 rounded bg-[#0176D3] hover:bg-[#014486] text-xs font-bold text-white">Switch Account</button>
+          </div>
+        </div>
+
+        <!-- Step 1: Username -->
+        <div id="admin-login-step1" class="space-y-3">
+          <div>
+            <label class="text-[11px] font-bold uppercase text-[#706E6B] block mb-1">Admin Gmail or Shorthand</label>
+            <input id="admin-login-username" type="text" placeholder="taypeesales or taypeesales@gmail.com" class="w-full slds-input px-3 py-2.5 text-sm">
+          </div>
+          <button id="admin-step1-btn" onclick="AdminConsole.submitUsername()" class="w-full py-2.5 rounded-lg bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm">
+            <span>Continue</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Step 2: Password -->
+        <div id="admin-login-step2" class="hidden space-y-3">
+          <div class="flex items-center justify-between bg-[#F8FAFC] border border-[#DDDBDA] rounded-lg px-3 py-2 text-xs">
+            <span id="admin-chip-email" class="font-bold text-[#0176D3]"></span>
+            <button onclick="AdminConsole.backToUsername()" class="text-[#706E6B] hover:text-[#181818] font-semibold">Change</button>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold uppercase text-[#706E6B] block mb-1">Password</label>
+            <input id="admin-login-password" type="password" placeholder="Enter Admin password" class="w-full slds-input px-3 py-2.5 text-sm">
+          </div>
+          <button id="admin-step2-btn" onclick="AdminConsole.submitPassword()" class="w-full py-2.5 rounded-lg bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm">
+            <span>Sign In to Admin Console</span>
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Step 3: OTP -->
+        <div id="admin-login-step3" class="hidden space-y-3">
+          <p class="text-xs text-[#3E3E3C]">Enter the 6-digit verification code sent to your Gmail (or Master PIN if configured).</p>
+          <div>
+            <label class="text-[11px] font-bold uppercase text-[#706E6B] block mb-1">6-Digit OTP Code</label>
+            <input id="admin-login-otp" type="text" maxlength="6" placeholder="123456" class="w-full slds-input px-3 py-2.5 text-center font-mono text-lg tracking-widest font-bold">
+          </div>
+          <button id="admin-step3-btn" onclick="AdminConsole.submitOtp()" class="w-full py-2.5 rounded-lg bg-[#2E844A] hover:bg-[#236B3B] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm">
+            <span>Verify &amp; Open Admin Console</span>
+            <i data-lucide="check-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MAIN ADMIN CONSOLE WORKSPACE -->
+  <main id="admin-workspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-5">
+
+    <!-- Toast / Alert Banner -->
+    <div id="admin-toast" class="hidden p-3 rounded-lg border text-xs font-semibold flex items-center justify-between"></div>
+
+    <!-- TOP KPI CARDS -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <!-- Cloud DB KPI -->
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Supabase Cloud DB</span>
+          <i data-lucide="cloud" class="w-4 h-4 text-[#0176D3]"></i>
+        </div>
+        <div id="kpi-cloud-status" class="text-lg font-extrabold text-[#181818] mt-1">Checking...</div>
+        <div id="kpi-cloud-sub" class="text-[11px] text-[#706E6B] mt-0.5">Cloud persistence status</div>
+      </div>
+
+      <!-- Registered Users KPI -->
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">System Accounts</span>
+          <i data-lucide="users" class="w-4 h-4 text-[#2E844A]"></i>
+        </div>
+        <div id="kpi-users-count" class="text-lg font-extrabold text-[#181818] mt-1">0</div>
+        <div id="kpi-users-sub" class="text-[11px] text-[#706E6B] mt-0.5">Admins • Managers • Cashiers</div>
+      </div>
+
+      <!-- Business Snapshot KPI -->
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Today's Sales &amp; Catalog</span>
+          <i data-lucide="indian-rupee" class="w-4 h-4 text-[#DD7A00]"></i>
+        </div>
+        <div id="kpi-today-sales" class="text-lg font-extrabold text-[#181818] mt-1">₹0</div>
+        <div id="kpi-catalog-sub" class="text-[11px] text-[#706E6B] mt-0.5">0 products • 0 bills</div>
+      </div>
+
+      <!-- Maintenance & Beta KPI -->
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Maintenance &amp; Stage</span>
+          <i data-lucide="shield" class="w-4 h-4 text-[#FE9339]"></i>
+        </div>
+        <div id="kpi-maint-status" class="text-lg font-extrabold text-[#181818] mt-1">Active</div>
+        <div id="kpi-maint-sub" class="text-[11px] text-[#706E6B] mt-0.5">v2.0 BETA • IST Windows</div>
+      </div>
+    </section>
+
+    <!-- SUB-TAB NAVIGATION -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-1">
+      <button id="atab-btn-users" onclick="AdminConsole.switchSection('users')" class="admin-tab-btn active px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="users" class="w-3.5 h-3.5"></i>
+        <span>Users &amp; Closed Beta</span>
+      </button>
+      <button id="atab-btn-security" onclick="AdminConsole.switchSection('security')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+        <span>Maintenance &amp; Security</span>
+      </button>
+      <button id="atab-btn-cloud" onclick="AdminConsole.switchSection('cloud')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="database" class="w-3.5 h-3.5"></i>
+        <span>Cloud Sync &amp; Backups</span>
+      </button>
+      <button id="atab-btn-logs" onclick="AdminConsole.switchSection('logs')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="scroll-text" class="w-3.5 h-3.5"></i>
+        <span>Audit Logs</span>
+      </button>
+    </div>
+
+    <!-- SECTION 1: USERS & CLOSED BETA -->
+    <section id="atab-users" class="space-y-4">
+      <!-- Closed Beta & Auth Toggles -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm flex items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs font-bold text-[#181818]">Closed Beta Lock (Disable Public /register)</h3>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#FFF4E8] text-[#8C4B00] border border-[#FFD599]">CLOSED BETA</span>
+            </div>
+            <p class="text-[11px] text-[#706E6B] mt-0.5">When ON, strangers cannot self-register at <code>/register</code>. Only Admin can create accounts here.</p>
+          </div>
+          <label class="toggle-switch">
+            <input id="toggle-closed-beta" type="checkbox" onchange="AdminConsole.saveAdminSettings()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm flex items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xs font-bold text-[#181818]">2FA Gmail OTP Verification</h3>
+            <p class="text-[11px] text-[#706E6B] mt-0.5">Require 6-digit Gmail OTP after password login for extra security.</p>
+          </div>
+          <label class="toggle-switch">
+            <input id="toggle-auth-enabled" type="checkbox" onchange="AdminConsole.saveAdminSettings()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Users Table -->
+      <div class="bg-white border border-[#DDDBDA] rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#DDDBDA] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#F8FAFC]">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase text-[#181818]">Registered Accounts Directory</h2>
+            <p class="text-[11px] text-[#706E6B]">Manage Admin, Manager, and Cashier logins synced with Supabase Cloud</p>
+          </div>
+          <button onclick="AdminConsole.openAddUserModal()" class="px-3 py-1.5 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm self-start sm:self-auto">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+            <span>Add User</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#DDDBDA] bg-[#F3F3F3] text-[10px] font-bold uppercase text-[#706E6B]">
+                <th class="py-2.5 px-4">Name</th>
+                <th class="py-2.5 px-4">Gmail Username</th>
+                <th class="py-2.5 px-4">Role</th>
+                <th class="py-2.5 px-4">Status</th>
+                <th class="py-2.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody" class="text-xs divide-y divide-[#F3F3F3]">
+              <tr><td colspan="5" class="py-6 text-center text-[#706E6B]">Loading accounts...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: MAINTENANCE & SECURITY -->
+    <section id="atab-security" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+        <h3 class="text-xs font-extrabold uppercase text-[#181818] flex items-center gap-1.5 border-b border-[#F3F3F3] pb-2">
+          <i data-lucide="clock" class="w-4 h-4 text-[#FE9339]"></i>
+          Maintenance Lock Controls
+        </h3>
+        <p class="text-xs text-[#706E6B]">Force the maintenance lock screen on all POS terminals immediately or trigger the daily maintenance routine.</p>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Lock Reason</label>
+          <input id="admin-maint-reason" type="text" value="Scheduled Admin Update" class="w-full slds-input px-3 py-1.5 text-xs">
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="AdminConsole.toggleMaintenance(true)" class="px-3 py-2 rounded bg-[#EA001E] hover:bg-[#BA0517] text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span>Enable Maintenance Lock</span>
+          </button>
+          <button onclick="AdminConsole.toggleMaintenance(false)" class="px-3 py-2 rounded bg-[#2E844A] hover:bg-[#236B3B] text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="unlock" class="w-3.5 h-3.5"></i>
+            <span>Unlock POS</span>
+          </button>
+          <button onclick="AdminConsole.triggerMaintenanceNow()" class="px-3 py-2 rounded bg-[#F8FAFC] hover:bg-[#EAEAEA] border border-[#DDDBDA] text-[#181818] text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="play" class="w-3.5 h-3.5 text-[#0176D3]"></i>
+            <span>Run Routine Now</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+        <h3 class="text-xs font-extrabold uppercase text-[#181818] flex items-center gap-1.5 border-b border-[#F3F3F3] pb-2">
+          <i data-lucide="key-round" class="w-4 h-4 text-[#0176D3]"></i>
+          Emergency Bypass PIN
+        </h3>
+        <p class="text-xs text-[#706E6B]">Update the cashier emergency bypass PIN used during maintenance lock or fallback verification.</p>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">New Bypass PIN (min 4 chars)</label>
+          <input id="admin-bypass-pin" type="password" placeholder="e.g. 1234" class="w-full slds-input px-3 py-1.5 text-xs font-mono">
+        </div>
+        <button onclick="AdminConsole.updateBypassPin()" class="px-4 py-2 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold flex items-center gap-1.5">
+          <i data-lucide="save" class="w-3.5 h-3.5"></i>
+          <span>Update Bypass PIN</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SECTION 3: CLOUD SYNC & BACKUPS -->
+    <section id="atab-cloud" class="hidden space-y-4">
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-xs font-extrabold uppercase text-[#181818]">Cloud Synchronization &amp; Export</h3>
+          <p class="text-xs text-[#706E6B] mt-0.5">Push local store JSON buffers to Supabase Cloud or download a full ZIP archive.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="admin-sync-btn" onclick="AdminConsole.syncToCloud()" class="px-3.5 py-2 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+            <span>Sync Local → Supabase</span>
+          </button>
+          <a href="/api/system/download-backup-zip" class="px-3.5 py-2 rounded bg-[#2E844A] hover:bg-[#236B3B] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download Backup ZIP</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="bg-white border border-[#DDDBDA] rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#DDDBDA] bg-[#F8FAFC]">
+          <h3 class="text-xs font-extrabold uppercase text-[#181818]">Backup Archives</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#DDDBDA] bg-[#F3F3F3] text-[10px] font-bold uppercase text-[#706E6B]">
+                <th class="py-2 px-4">Filename</th>
+                <th class="py-2 px-4">Size</th>
+                <th class="py-2 px-4">Created At</th>
+              </tr>
+            </thead>
+            <tbody id="admin-backups-tbody" class="text-xs divide-y divide-[#F3F3F3]">
+              <tr><td colspan="3" class="py-6 text-center text-[#706E6B]">No backup archives yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: AUDIT LOGS -->
+    <section id="atab-logs" class="hidden bg-white border border-[#DDDBDA] rounded-lg shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-[#DDDBDA] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#F8FAFC]">
+        <h3 class="text-xs font-extrabold uppercase text-[#181818]">Security &amp; Activity Audit Trail</h3>
+        <input id="admin-logs-filter" type="text" oninput="AdminConsole.renderLogs()" placeholder="Filter logs..." class="slds-input px-2.5 py-1 text-xs w-full sm:w-64">
+      </div>
+      <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-[#F3F3F3]">
+            <tr class="border-b border-[#DDDBDA] text-[10px] font-bold uppercase text-[#706E6B]">
+              <th class="py-2 px-4">Time</th>
+              <th class="py-2 px-4">Event</th>
+              <th class="py-2 px-4">Details</th>
+              <th class="py-2 px-4">User</th>
+            </tr>
+          </thead>
+          <tbody id="admin-logs-tbody" class="text-xs divide-y divide-[#F3F3F3]">
+            <tr><td colspan="4" class="py-6 text-center text-[#706E6B]">Loading logs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ADD / EDIT USER MODAL -->
+  <div id="admin-user-modal" class="hidden fixed inset-0 bg-[#001E42]/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-xl border border-[#DDDBDA] shadow-2xl overflow-hidden">
+      <div class="bg-[#001E42] text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="admin-user-modal-title" class="text-sm font-bold">Add System User</h3>
+        <button onclick="AdminConsole.closeUserModal()" class="text-[#A8C7FA] hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Full Name *</label>
+          <input id="modal-user-name" type="text" placeholder="e.g. Rahul Sharma" class="w-full slds-input px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Gmail Address *</label>
+          <input id="modal-user-username" type="email" placeholder="staff@gmail.com" class="w-full slds-input px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Role *</label>
+          <select id="modal-user-role" class="w-full slds-input px-3 py-2 text-xs font-semibold">
+            <option value="cashier">Cashier</option>
+            <option value="manager">Manager</option>
+            <option value="admin">Administrator</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Password</label>
+          <input id="modal-user-password" type="password" placeholder="Min 6 characters" class="w-full slds-input px-3 py-2 text-xs">
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-[#F8FAFC] border-t border-[#DDDBDA] flex justify-end gap-2">
+        <button onclick="AdminConsole.closeUserModal()" class="px-3.5 py-1.5 rounded bg-white border border-[#DDDBDA] text-xs font-semibold text-[#3E3E3C]">Cancel</button>
+        <button onclick="AdminConsole.saveUser()" class="px-4 py-1.5 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold">Save Account</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/admin/script.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import os
 import hmac
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Dict, Any, Optional
@@ -19,7 +19,9 @@ from backend.cloud_db import (
     save_cloud_config, 
     test_cloud_connection, 
     export_cloud_backup_zip,
-    push_all_local_to_cloud
+    push_all_local_to_cloud,
+    cloud_fetch_setting,
+    cloud_save_setting
 )
 from backend.maintenance import (
     check_maintenance_status, 
@@ -244,8 +246,97 @@ def get_system_version_info():
         "version": APP_VERSION,
         "stage": APP_VERSION_STAGE,
         "build": APP_BUILD,
-        "semver": "0.1.0",
-        "channel": "Beta Channel",
-        "release_date": "2026-11-20",
+        "semver": "2.0.0",
+        "channel": "Closed Beta Channel",
+        "release_date": "2026-12-11",
         "status": "up_to_date"
     }
+
+
+class AdminSettingsSchema(BaseModel):
+    auth_enabled: Optional[bool] = None
+    closed_beta_lock: Optional[bool] = None
+
+
+def _require_admin(request: Request) -> Dict[str, Any]:
+    from backend.routers.auth import get_request_user
+    user = get_request_user(request)
+    if not user or user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required.")
+    return user
+
+
+@router.get("/admin-overview")
+def get_admin_overview(request: Request):
+    """Consolidated Admin Console overview (KPIs, users summary, cloud, maintenance, logs, backups)."""
+    _require_admin(request)
+    from backend.routers.auth import ensure_default_users, get_auth_config, is_smtp_configured, is_closed_beta_locked
+
+    users = ensure_default_users()
+    auth_conf = get_auth_config()
+    cloud = dict(get_cloud_config())
+    if cloud.get("supabase_key"):
+        cloud["supabase_key"] = ""
+        cloud["has_key"] = True
+    else:
+        cloud["has_key"] = False
+
+    products = load_json("products", [])
+    bills = load_json("bills", [])
+    staff = load_json("staff", [])
+    customers = load_json("customers", [])
+    logs = load_json("activity_log", [])
+
+    return {
+        "version": get_system_version_info(),
+        "cloud": cloud,
+        "maintenance": check_maintenance_status(),
+        "stats": get_dashboard_stats(),
+        "counts": {
+            "products": len(products) if isinstance(products, list) else 0,
+            "bills": len(bills) if isinstance(bills, list) else 0,
+            "staff": len(staff) if isinstance(staff, list) else 0,
+            "customers": len(customers) if isinstance(customers, list) else 0,
+        },
+        "users_summary": {
+            "total": len(users),
+            "active": sum(1 for u in users if u.get("active", True)),
+            "admins": sum(1 for u in users if u.get("role") == "admin"),
+            "managers": sum(1 for u in users if u.get("role") == "manager"),
+            "cashiers": sum(1 for u in users if u.get("role") == "cashier"),
+        },
+        "auth_config": {
+            "auth_enabled": auth_conf.get("auth_enabled", True),
+            "smtp_configured": is_smtp_configured(auth_conf),
+            "smtp_email": auth_conf.get("smtp_email", ""),
+            "has_brevo_key": bool(auth_conf.get("brevo_api_key", "").strip()),
+            "has_app_password": bool(auth_conf.get("smtp_app_password", "").strip()),
+            "closed_beta_lock": is_closed_beta_locked(),
+        },
+        "recent_logs": logs[:50] if isinstance(logs, list) else [],
+        "backups": list_backups(),
+    }
+
+
+@router.post("/admin-settings")
+def update_admin_settings(payload: AdminSettingsSchema, request: Request):
+    """Updates Admin Console security toggles (2FA & Closed Beta registration lock)."""
+    current = _require_admin(request)
+    existing = cloud_fetch_setting("admin_console_settings")
+    if not isinstance(existing, dict):
+        existing = {}
+
+    env_updates: Dict[str, str] = {}
+    if payload.auth_enabled is not None:
+        existing["auth_enabled"] = bool(payload.auth_enabled)
+        env_updates["AUTH_ENABLED"] = "true" if payload.auth_enabled else "false"
+    if payload.closed_beta_lock is not None:
+        existing["closed_beta_lock"] = bool(payload.closed_beta_lock)
+        env_updates["CLOSED_BETA_LOCK"] = "true" if payload.closed_beta_lock else "false"
+
+    if env_updates:
+        update_env_file(env_updates)
+    cloud_save_setting("admin_console_settings", existing)
+    log_activity("ADMIN_SETTINGS", f"Updated Admin Console settings: {existing}", user=current.get("username"))
+
+    return {"status": "success", "settings": existing}

@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
-from backend.config import FRONTEND_DIR, REPASS_DIR, REGISTER_DIR, APPOINTMENT_DIR, APP_NAME, APP_VERSION
+from backend.config import FRONTEND_DIR, REPASS_DIR, REGISTER_DIR, APPOINTMENT_DIR, ADMIN_DIR, APP_NAME, APP_VERSION
 from backend.maintenance import maintenance_background_scheduler
 from backend.routers import (
     auth,
@@ -118,6 +118,13 @@ app.mount("/register", StaticFiles(directory=str(REGISTER_DIR), html=True), name
 @app.get("/register")
 def serve_register():
     return FileResponse(REGISTER_DIR / "index.html", headers=NO_CACHE_HEADERS)
+
+# Serve Dedicated Admin Console Standalone Portal
+app.mount("/admin", StaticFiles(directory=str(ADMIN_DIR), html=True), name="admin")
+
+@app.get("/admin")
+def serve_admin():
+    return FileResponse(ADMIN_DIR / "index.html", headers=NO_CACHE_HEADERS)
 
 # Serve Dedicated Appointment Booking Standalone Portal
 app.mount("/appointment", StaticFiles(directory=str(APPOINTMENT_DIR), html=True), name="appointment")

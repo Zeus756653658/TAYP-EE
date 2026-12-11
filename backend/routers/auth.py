@@ -1042,8 +1042,26 @@ def forgot_password_confirm(payload: ResetConfirmSchema, response: Response):
 
 # ==================== STANDALONE USER REGISTRATION WITH CAPTCHA & GMAIL OTP ====================
 
+def is_closed_beta_locked() -> bool:
+    """Checks if public /register self-signup is locked (Closed Beta mode)."""
+    try:
+        from backend.cloud_db import cloud_fetch_setting
+        admin_cfg = cloud_fetch_setting("admin_console_settings")
+        if isinstance(admin_cfg, dict) and "closed_beta_lock" in admin_cfg:
+            return bool(admin_cfg["closed_beta_lock"])
+    except Exception:
+        pass
+    return os.getenv("CLOSED_BETA_LOCK", "false").strip().lower() in ("true", "1", "yes")
+
+
 @router.post("/register/request-otp")
 def register_request_otp(payload: RegisterRequestOtpSchema):
+    if is_closed_beta_locked():
+        raise HTTPException(
+            status_code=403,
+            detail="Closed Beta Active: Public registration is currently locked. Please ask an Administrator to create your account in the Admin Console."
+        )
+
     conf = get_auth_config()
     secret = conf["secret_key"]
 
