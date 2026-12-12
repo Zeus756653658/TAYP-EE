@@ -33,16 +33,27 @@ const App = {
   editingExpenseId: null,
   editingAppointmentId: null,
   globalSearchTimer: null,
+  bootLoaderHideTimer: null,
+
+  showBootLoader() {
+    const bootLoader = document.getElementById('app-boot-loader');
+    if (!bootLoader) return;
+    clearTimeout(this.bootLoaderHideTimer);
+    bootLoader.classList.remove('hidden');
+    bootLoader.style.opacity = '1';
+  },
+
+  hideBootLoader() {
+    const bootLoader = document.getElementById('app-boot-loader');
+    if (!bootLoader) return;
+    clearTimeout(this.bootLoaderHideTimer);
+    bootLoader.style.opacity = '0';
+    this.bootLoaderHideTimer = setTimeout(() => bootLoader.classList.add('hidden'), 300);
+  },
 
   async init() {
-    // Never leave the boot screen visible if an API request stalls.
-    const bootLoaderFallback = setTimeout(() => {
-      const bootLoader = document.getElementById('app-boot-loader');
-      if (bootLoader) {
-        bootLoader.style.opacity = '0';
-        setTimeout(() => bootLoader.classList.add('hidden'), 300);
-      }
-    }, 15000);
+    // Keep a stalled API request from trapping the user behind the boot screen.
+    const bootLoaderFallback = setTimeout(() => this.hideBootLoader(), 15000);
 
     // Initialize sound engine on first user click
     window.addEventListener('click', () => SoundEngine.init(), { once: true });
@@ -58,11 +69,7 @@ const App = {
     ]);
 
     // Smoothly hide boot loader once ready
-    const bootLoader = document.getElementById('app-boot-loader');
-    if (bootLoader) {
-      bootLoader.style.opacity = '0';
-      setTimeout(() => bootLoader.classList.add('hidden'), 300);
-    }
+    this.hideBootLoader();
     clearTimeout(bootLoaderFallback);
 
     // Initialize sub-engines

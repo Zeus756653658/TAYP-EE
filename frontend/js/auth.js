@@ -220,6 +220,9 @@ const AuthGate = {
     this.challengeId = '';
     this.stopActivityTracking();
     document.documentElement.classList.remove('auth-token-present');
+    if (window.App && typeof App.hideBootLoader === 'function') {
+      App.hideBootLoader();
+    }
 
     const gate = document.getElementById('auth-login-gate');
     const shell = document.getElementById('app-shell');
@@ -237,6 +240,9 @@ const AuthGate = {
     this.currentUsername = user?.username || '';
     this.clearTimers();
     document.documentElement.classList.add('auth-token-present');
+    if (window.App && typeof App.showBootLoader === 'function') {
+      App.showBootLoader();
+    }
 
     const gate = document.getElementById('auth-login-gate');
     const shell = document.getElementById('app-shell');
