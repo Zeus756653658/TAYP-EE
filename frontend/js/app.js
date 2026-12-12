@@ -35,6 +35,15 @@ const App = {
   globalSearchTimer: null,
 
   async init() {
+    // Never leave the boot screen visible if an API request stalls.
+    const bootLoaderFallback = setTimeout(() => {
+      const bootLoader = document.getElementById('app-boot-loader');
+      if (bootLoader) {
+        bootLoader.style.opacity = '0';
+        setTimeout(() => bootLoader.classList.add('hidden'), 300);
+      }
+    }, 15000);
+
     // Initialize sound engine on first user click
     window.addEventListener('click', () => SoundEngine.init(), { once: true });
 
@@ -47,6 +56,14 @@ const App = {
       this.loadCustomers(),
       this.loadDashboardStats()
     ]);
+
+    // Smoothly hide boot loader once ready
+    const bootLoader = document.getElementById('app-boot-loader');
+    if (bootLoader) {
+      bootLoader.style.opacity = '0';
+      setTimeout(() => bootLoader.classList.add('hidden'), 300);
+    }
+    clearTimeout(bootLoaderFallback);
 
     // Initialize sub-engines
     try { POS.init(); } catch (e) { console.warn("Init POS:", e); }

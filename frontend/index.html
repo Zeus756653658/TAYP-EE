@@ -53,7 +53,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   
   <!-- Enterprise UI CSS -->
-  <link rel="stylesheet" href="/css/custom.css?v=2.4.0">
+  <link rel="stylesheet" href="/css/custom.css?v=2.4.2">
 
   <!-- Immediate Session & Maintenance Lock Check to prevent screen flash on page reload -->
   <script>
@@ -83,7 +83,8 @@
     }
     /* Zero-flash Maintenance / Self-Lock on reload */
     html.maint-lock-active #app-shell,
-    html.maint-lock-active #auth-login-gate {
+    html.maint-lock-active #auth-login-gate,
+    html.maint-lock-active #app-boot-loader {
       display: none !important;
     }
     html.maint-selflock-active #admin-selflock-overlay {
@@ -95,6 +96,29 @@
   </style>
 </head>
 <body class="bg-[#F3F3F3] text-[#181818] min-h-screen flex flex-col antialiased selection:bg-[#0176D3] selection:text-white">
+
+  <!-- INSTANT BOOT LOADING OVERLAY -->
+  <div id="app-boot-loader" class="fixed inset-0 z-[140] bg-[#001E42] text-white flex flex-col items-center justify-center gap-3 select-none transition-opacity duration-300">
+    <div class="app-loader-mark" aria-hidden="true">
+      <span class="app-loader-ring"></span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-white app-loader-icon">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+        <g transform="rotate(45 12 13.5)">
+          <line x1="8.5" y1="10.5" x2="15.5" y2="10.5"></line>
+          <line x1="12" y1="10.5" x2="12" y2="16.5"></line>
+        </g>
+      </svg>
+    </div>
+    <div class="text-sm font-extrabold tracking-widest uppercase">TAYP EE</div>
+    <div class="flex items-center gap-1.5 text-xs font-mono text-[#A8C7FA]">
+      <span>Loading</span>
+      <span class="inline-flex gap-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#FE9339] animate-bounce" style="animation-delay: 0ms;"></span>
+        <span class="w-1.5 h-1.5 rounded-full bg-[#FE9339] animate-bounce" style="animation-delay: 150ms;"></span>
+        <span class="w-1.5 h-1.5 rounded-full bg-[#FE9339] animate-bounce" style="animation-delay: 300ms;"></span>
+      </span>
+    </div>
+  </div>
 
   <!-- ==================== FULLSCREEN 3-STEP LOGIN GATE (USERNAME -> PASSWORD -> 6-DIGIT GMAIL CODE) ==================== -->
   <div id="auth-login-gate" class="fixed inset-0 z-[100] bg-gradient-to-br from-[#001E42] via-[#032D60] to-[#014486] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -2777,6 +2801,6 @@
   <script src="/js/maintenance.js?v=2.4.1"></script>
   <script src="/js/pos.js?v=2.2.0"></script>
   <script src="/js/auth.js?v=2.2.0"></script>
-  <script src="/js/app.js?v=2.3.4"></script>
+  <script src="/js/app.js?v=2.4.3"></script>
 </body>
 </html>
