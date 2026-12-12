@@ -170,9 +170,9 @@ def serve_favicon_16():
 def serve_apple_touch_icon():
     return FileResponse(FRONTEND_DIR / "apple-touch-icon.png", media_type="image/png")
 
-@app.get("/api/ping")
+@app.api_route("/api/ping", methods=["GET", "HEAD"])
 def ping():
-    """Ultra-fast keep-alive endpoint for UptimeRobot / Render warm-up."""
+    """Ultra-fast keep-alive endpoint for UptimeRobot (supports GET & HEAD) / Render warm-up."""
     return {"status": "ok"}
 
 @app.get("/")
