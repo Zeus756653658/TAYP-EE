@@ -1,7 +1,22 @@
 const AdminConsole = {
   currentUser: null,
+  currentSection: 'users',
   usersList: [],
   productsList: [],
+  customersList: [],
+  inventoryList: [],
+  suppliersList: [],
+  staffList: [],
+  staffPerformanceList: [],
+  expensesList: [],
+  eodClosing: null,
+  appointmentsList: [],
+  billsList: [],
+  settingsList: {},
+  dashboardStats: {},
+  cloudStatus: {},
+  maintenanceStatus: {},
+  backupsList: [],
   logsList: [],
   editingUserId: null,
   editingProductId: null,
@@ -27,6 +42,27 @@ const AdminConsole = {
       opts.headers['Authorization'] = `Bearer ${token}`;
     }
     return fetch(url, opts);
+  },
+
+  async apiFetchJson(url, options = {}) {
+    const res = await this.apiFetch(url, options);
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+    if (res.status === 401 || res.status === 403) {
+      const error = new Error(data?.detail || 'Administrator authentication required.');
+      error.status = res.status;
+      throw error;
+    }
+    if (!res.ok) {
+      const error = new Error(data?.detail || `Request failed (${res.status}).`);
+      error.status = res.status;
+      throw error;
+    }
+    return data;
   },
 
   async init() {
@@ -196,10 +232,96 @@ const AdminConsole = {
 
   // ==================== CONSOLE DATA & SECTIONS ====================
   switchSection(section) {
+    this.currentSection = section;
     ['users', 'catalog', 'security', 'cloud', 'logs'].forEach(s => {
       document.getElementById(`atab-${s}`)?.classList.toggle('hidden', s !== section);
       document.getElementById(`atab-btn-${s}`)?.classList.toggle('active', s === section);
     });
+    this.loadSectionData(section);
+  },
+
+  async loadSectionData(section) {
+    const loaders = {
+      security: [
+        ['maintenanceStatus', '/api/system/maintenance'],
+        ['logsList', '/api/system/logs?limit=100']
+      ],
+      cloud: [
+        ['cloudStatus', '/api/system/cloud-status'],
+        ['backupsList', '/api/system/backups']
+      ],
+      logs: [
+        ['logsList', '/api/system/logs?limit=200']
+      ],
+      users: [
+        ['usersList', '/api/auth/users']
+      ],
+      catalog: [
+        ['productsList', '/api/products']
+      ]
+    };
+
+    const tasks = loaders[section] || [];
+    if (!tasks.length) return;
+
+    const results = await Promise.allSettled(tasks.map(([, url]) => this.apiFetchJson(url)));
+    results.forEach((result, index) => {
+      const [stateKey] = tasks[index];
+      if (result.status === 'fulfilled') {
+        this[stateKey] = result.value;
+      } else if (result.reason?.status === 401 || result.reason?.status === 403) {
+        this.showForbidden();
+      } else {
+        console.warn(`Admin fetch failed for ${tasks[index][1]}:`, result.reason);
+      }
+    });
+
+    if (section === 'users') this.renderUsers();
+    if (section === 'catalog') {
+      this.populateCategoryFilters();
+      this.renderCatalog();
+    }
+    if (section === 'logs') this.renderLogs();
+    if (section === 'cloud') this.renderBackups(Array.isArray(this.backupsList) ? this.backupsList : []);
+    if (section === 'security') this.renderLogs();
+    if (window.lucide) window.lucide.createIcons();
+  },
+
+  async loadOperationalData() {
+    const endpoints = [
+      ['customersList', '/api/customers'],
+      ['inventoryList', '/api/inventory/stock'],
+      ['suppliersList', '/api/inventory/suppliers'],
+      ['staffList', '/api/staff'],
+      ['staffPerformanceList', '/api/staff/performance'],
+      ['expensesList', '/api/expenses'],
+      ['eodClosing', '/api/expenses/eod-closing'],
+      ['appointmentsList', '/api/appointments'],
+      ['billsList', '/api/billing/bills'],
+      ['settingsList', '/api/settings'],
+      ['dashboardStats', '/api/system/dashboard-stats']
+    ];
+
+    const results = await Promise.allSettled(
+      endpoints.map(([, url]) => this.apiFetchJson(url))
+    );
+
+    const errors = [];
+    results.forEach((result, index) => {
+      const [stateKey, url] = endpoints[index];
+      if (result.status === 'fulfilled') {
+        this[stateKey] = result.value;
+      } else {
+        errors.push(`${url}: ${result.reason?.message || 'Unknown error'}`);
+        if (result.reason?.status === 401 || result.reason?.status === 403) {
+          this.showForbidden();
+        }
+      }
+    });
+
+    if (errors.length) {
+      console.warn('Some Admin operational fetchers failed:', errors);
+    }
   },
 
   async loadOverview() {
@@ -251,6 +373,8 @@ const AdminConsole = {
       this.renderCatalog();
       this.renderBackups(ov.backups || []);
       this.renderLogs();
+      await this.loadOperationalData();
+      await this.loadSectionData(this.currentSection);
       if (window.lucide) window.lucide.createIcons();
     } catch (e) {
       this.showToast('Failed to load Admin Console data: ' + e.message, true);
