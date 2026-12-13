@@ -13,6 +13,20 @@
   <link rel="stylesheet" href="/admin/style.css">
 </head>
 <body class="min-h-screen flex flex-col">
+  <div id="admin-boot-loader" class="admin-boot-loader fixed inset-0 z-[140] select-none" role="status" aria-live="polite">
+    <div class="admin-loader-card">
+      <div class="admin-loader-spinner" aria-hidden="true"></div>
+      <strong>Loading Admin Console…</strong>
+      <span>Please wait a moment</span>
+    </div>
+  </div>
+
+  <div id="admin-section-loader" class="hidden fixed inset-x-0 bottom-0 top-[48px] z-[80] bg-[#F3F3F3]/70 backdrop-blur-[1px] items-start justify-center pt-24" role="status" aria-live="polite">
+    <div class="admin-section-loader-card">
+      <div class="admin-loader-spinner small" aria-hidden="true"></div>
+      <span>Loading data…</span>
+    </div>
+  </div>
 
   <!-- TOP ADMIN HEADER -->
   <header class="bg-[#001E42] text-white border-b border-[#0A2F5C] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-md">
@@ -526,6 +540,6 @@
     </div>
   </div>
 
-  <script src="/admin/script.js"></script>
+  <script src="/admin/script.js?v=1.1.0"></script>
 </body>
 </html>

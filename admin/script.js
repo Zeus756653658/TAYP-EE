@@ -22,6 +22,42 @@ const AdminConsole = {
   editingProductId: null,
   pendingUsername: null,
   challengeId: null,
+  bootLoaderHideTimer: null,
+  sectionLoaderTimer: null,
+
+  showBootLoader() {
+    const loader = document.getElementById('admin-boot-loader');
+    if (!loader) return;
+    clearTimeout(this.bootLoaderHideTimer);
+    loader.classList.remove('hidden');
+    loader.style.opacity = '1';
+  },
+
+  hideBootLoader() {
+    const loader = document.getElementById('admin-boot-loader');
+    if (!loader) return;
+    clearTimeout(this.bootLoaderHideTimer);
+    loader.style.opacity = '0';
+    this.bootLoaderHideTimer = setTimeout(() => loader.classList.add('hidden'), 250);
+  },
+
+  showSectionLoader() {
+    const loader = document.getElementById('admin-section-loader');
+    if (!loader) return;
+    clearTimeout(this.sectionLoaderTimer);
+    loader.classList.remove('hidden');
+    loader.classList.add('flex');
+  },
+
+  hideSectionLoader() {
+    const loader = document.getElementById('admin-section-loader');
+    if (!loader) return;
+    clearTimeout(this.sectionLoaderTimer);
+    this.sectionLoaderTimer = setTimeout(() => {
+      loader.classList.add('hidden');
+      loader.classList.remove('flex');
+    }, 180);
+  },
 
   getToken() {
     try { return localStorage.getItem('taypee_session_token') || ''; } catch (_) { return ''; }
@@ -66,8 +102,12 @@ const AdminConsole = {
   },
 
   async init() {
+    this.showBootLoader();
+    const fallback = setTimeout(() => this.hideBootLoader(), 15000);
     if (window.lucide) window.lucide.createIcons();
     await this.checkAuth();
+    clearTimeout(fallback);
+    this.hideBootLoader();
   },
 
   async checkAuth() {
@@ -175,6 +215,7 @@ const AdminConsole = {
     const password = (document.getElementById('admin-login-password')?.value || '').trim();
     if (!password) return this.setLoginMsg('Please enter your password.');
     this.setLoginMsg('');
+    this.showBootLoader();
     try {
       const res = await fetch('/api/auth/login-step1', {
         method: 'POST',
@@ -198,6 +239,8 @@ const AdminConsole = {
       document.getElementById('admin-login-otp').focus();
     } catch (e) {
       this.setLoginMsg(e.message);
+    } finally {
+      this.hideBootLoader();
     }
   },
 
@@ -205,6 +248,7 @@ const AdminConsole = {
     const code = (document.getElementById('admin-login-otp')?.value || '').trim();
     if (!code) return this.setLoginMsg('Please enter the 6-digit OTP code.');
     this.setLoginMsg('');
+    this.showBootLoader();
     try {
       const res = await fetch('/api/auth/login-step2', {
         method: 'POST',
@@ -218,16 +262,20 @@ const AdminConsole = {
       await this.checkAuth();
     } catch (e) {
       this.setLoginMsg(e.message);
+    } finally {
+      setTimeout(() => this.hideBootLoader(), 300);
     }
   },
 
   async logout() {
+    this.showBootLoader();
     try {
       await this.apiFetch('/api/auth/logout', { method: 'POST' });
     } catch (_) {}
     this.setToken('');
     this.currentUser = null;
     this.showAuthGate();
+    setTimeout(() => this.hideBootLoader(), 300);
   },
 
   // ==================== CONSOLE DATA & SECTIONS ====================
@@ -237,7 +285,8 @@ const AdminConsole = {
       document.getElementById(`atab-${s}`)?.classList.toggle('hidden', s !== section);
       document.getElementById(`atab-btn-${s}`)?.classList.toggle('active', s === section);
     });
-    this.loadSectionData(section);
+    this.showSectionLoader();
+    this.loadSectionData(section).finally(() => this.hideSectionLoader());
   },
 
   async loadSectionData(section) {
@@ -325,6 +374,7 @@ const AdminConsole = {
   },
 
   async loadOverview() {
+    this.showBootLoader();
     try {
       const [ovRes, usersRes, prodRes] = await Promise.all([
         this.apiFetch('/api/system/admin-overview'),
@@ -378,6 +428,8 @@ const AdminConsole = {
       if (window.lucide) window.lucide.createIcons();
     } catch (e) {
       this.showToast('Failed to load Admin Console data: ' + e.message, true);
+    } finally {
+      setTimeout(() => this.hideBootLoader(), 300);
     }
   },
 
