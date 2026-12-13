@@ -10,7 +10,7 @@
   <link rel="shortcut icon" href="/favicon.ico">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=1.6.0">
+  <link rel="stylesheet" href="/admin/style.css?v=1.7.0">
 </head>
 <body class="min-h-screen flex flex-col">
   <div id="admin-boot-loader" class="admin-boot-loader fixed inset-0 z-[140] select-none" role="status" aria-live="polite">
@@ -564,6 +564,7 @@
         <div>
           <h3 class="text-xs font-extrabold uppercase text-[#181818]">Cloud Synchronization &amp; Export</h3>
           <p class="text-xs text-[#706E6B] mt-0.5">Push local store JSON buffers to Supabase Cloud or download a full ZIP archive.</p>
+          <p id="cloud-connection-status" class="mt-1 text-[11px] font-semibold text-[#706E6B]">Checking Supabase connection...</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="admin-sync-btn" onclick="AdminConsole.syncToCloud(this)" class="px-3.5 py-2 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
@@ -703,6 +704,6 @@
     </div>
   </div>
 
-  <script src="/admin/script.js?v=1.6.0"></script>
+  <script src="/admin/script.js?v=1.7.0"></script>
 </body>
 </html>

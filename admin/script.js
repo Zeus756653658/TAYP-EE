@@ -475,7 +475,7 @@ const AdminConsole = {
   // ==================== CONSOLE DATA & SECTIONS ====================
   switchSection(section) {
     this.currentSection = section;
-    ['settings', 'database', 'crashlogs', 'maintenance'].forEach(s => {
+    ['settings', 'database', 'crashlogs', 'maintenance', 'cloud', 'logs'].forEach(s => {
       document.getElementById(`atab-${s}`)?.classList.toggle('hidden', s !== section);
       document.getElementById(`atab-btn-${s}`)?.classList.toggle('active', s === section);
     });
@@ -494,13 +494,19 @@ const AdminConsole = {
       maintenance: [
         ['maintenanceStatus', '/api/system/maintenance'],
         ['backupsList', '/api/system/backups']
-      ]
+      ],
+      cloud: [
+        ['cloudStatus', '/api/system/cloud-status'],
+        ['backupsList', '/api/system/backups']
+      ],
+      logs: [['logsList', '/api/system/logs?limit=200']]
     };
 
     const tasks = loaders[section] || [];
     if (!tasks.length) return;
 
     const results = await Promise.allSettled(tasks.map(([, url]) => this.apiFetchJson(url)));
+    const failedRequests = [];
     results.forEach((result, index) => {
       const [stateKey] = tasks[index];
       if (result.status === 'fulfilled') {
@@ -509,6 +515,7 @@ const AdminConsole = {
         this.showForbidden();
       } else {
         console.warn(`Admin fetch failed for ${tasks[index][1]}:`, result.reason);
+        failedRequests.push(`${tasks[index][1]}: ${result.reason?.message || 'Unknown error'}`);
       }
     });
 
@@ -516,6 +523,14 @@ const AdminConsole = {
     if (section === 'database') this.renderDatabaseHealth();
     if (section === 'crashlogs') this.renderCrashLogs();
     if (section === 'maintenance') this.renderMaintenanceStatus();
+    if (section === 'cloud') {
+      this.renderCloudConnection();
+      this.renderBackups(this.backupsList || []);
+    }
+    if (section === 'logs') this.renderLogs();
+    if (failedRequests.length) {
+      this.showToast(`Failed to load ${section}: ${failedRequests.join('; ')}`, true);
+    }
     if (window.lucide) window.lucide.createIcons();
   },
 
@@ -771,6 +786,16 @@ const AdminConsole = {
         <td class="py-2 px-4 text-[#706E6B]">${b.created_at}</td>
       </tr>
     `).join('');
+  },
+
+  renderCloudConnection() {
+    const status = document.getElementById('cloud-connection-status');
+    if (!status) return;
+    const connected = Boolean(this.cloudStatus?.is_connected);
+    status.textContent = connected
+      ? 'Connected to Supabase.'
+      : this.cloudStatus?.message || 'Supabase is not connected.';
+    status.className = `mt-1 text-[11px] font-semibold ${connected ? 'text-[#2E844A]' : 'text-[#EA001E]'}`;
   },
 
   renderLogs() {
@@ -1138,6 +1163,13 @@ const AdminConsole = {
       const res = await this.apiFetch('/api/system/sync-to-cloud', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Sync failed.');
+      if (data.status !== 'success') {
+        throw new Error(data.message || 'Cloud sync failed.');
+      }
+      const failures = Object.entries(data.synced || {}).filter(([, count]) => typeof count === 'string');
+      if (failures.length) {
+        throw new Error(`Cloud sync failed for ${failures.map(([table, message]) => `${table}: ${message}`).join('; ')}`);
+      }
       this.showToast('Local data synced to Supabase Cloud successfully!');
       await this.loadOverview();
     } catch (e) {
