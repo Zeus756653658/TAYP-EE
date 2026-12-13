@@ -26,6 +26,7 @@ const AdminConsole = {
   editingProductId: null,
   pendingUsername: null,
   pendingModelCode: null,
+  loadingDeploymentVersion: false,
   challengeId: null,
   bootLoaderHideTimer: null,
   sectionLoaderTimer: null,
@@ -241,6 +242,30 @@ const AdminConsole = {
     document.getElementById('admin-auth-subtitle').textContent = 'Confirm the app version for this deployment.';
     document.getElementById('admin-selected-model').textContent = `Model: ${this.pendingModelCode || '—'}`;
     this.setLoginProgress('version');
+    this.loadDeploymentVersion();
+  },
+
+  async loadDeploymentVersion() {
+    const input = document.getElementById('admin-app-version-input');
+    const button = document.getElementById('admin-step5-btn');
+    const note = document.getElementById('admin-live-version-note');
+    this.loadingDeploymentVersion = true;
+    input.value = '';
+    button.disabled = true;
+    note.textContent = 'Loading version from this deployment…';
+    try {
+      const data = await this.apiFetchJson('/api/system/version');
+      const version = String(data?.version || '').trim();
+      if (!version) throw new Error('The deployment did not return an app version.');
+      input.value = version;
+      note.textContent = `Live deployment version: ${version}`;
+    } catch (e) {
+      note.textContent = 'Could not load the live version. Enter the version configured for this deployment.';
+      this.setLoginMsg(`Could not load deployment version: ${e.message}`);
+    } finally {
+      this.loadingDeploymentVersion = false;
+      button.disabled = false;
+    }
   },
 
   setLoginProgress(stage) {
@@ -414,6 +439,7 @@ const AdminConsole = {
   },
 
   async submitVersion() {
+    if (this.loadingDeploymentVersion) return;
     const appVersion = (document.getElementById('admin-app-version-input')?.value || '').trim();
     if (!appVersion) return this.setLoginMsg('Please enter the app version.');
     this.setLoginMsg('');

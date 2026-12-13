@@ -229,6 +229,11 @@ body {
   box-shadow: 0 5px 12px rgba(1, 86, 155, 0.16);
 }
 
+.admin-auth-submit:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .admin-auth-account {
   display: flex;
   align-items: center;
