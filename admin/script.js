@@ -25,6 +25,7 @@ const AdminConsole = {
   editingUserId: null,
   editingProductId: null,
   pendingUsername: null,
+  pendingModelCode: null,
   challengeId: null,
   bootLoaderHideTimer: null,
   sectionLoaderTimer: null,
@@ -71,16 +72,18 @@ const AdminConsole = {
     try {
       return {
         shop_id: localStorage.getItem('taypee_admin_shop_id') || '',
+        model_code: localStorage.getItem('taypee_admin_model_code') || '',
         app_version: localStorage.getItem('taypee_admin_app_version') || ''
       };
     } catch (_) {
-      return { shop_id: '', app_version: '' };
+      return { shop_id: '', model_code: '', app_version: '' };
     }
   },
 
-  setStoredShopAccess(shopId, appVersion) {
+  setStoredShopAccess(shopId, modelCode, appVersion) {
     try {
       localStorage.setItem('taypee_admin_shop_id', shopId);
+      localStorage.setItem('taypee_admin_model_code', modelCode);
       localStorage.setItem('taypee_admin_app_version', appVersion);
     } catch (_) {}
   },
@@ -88,6 +91,7 @@ const AdminConsole = {
   clearStoredShopAccess() {
     try {
       localStorage.removeItem('taypee_admin_shop_id');
+      localStorage.removeItem('taypee_admin_model_code');
       localStorage.removeItem('taypee_admin_app_version');
     } catch (_) {}
   },
@@ -171,8 +175,8 @@ const AdminConsole = {
         this.currentUser = data.user;
         if (data.user.role === 'admin') {
           const stored = this.getStoredShopAccess();
-          if (!stored.shop_id || !stored.app_version) {
-            this.showShopGate();
+          if (!stored.shop_id || !stored.model_code || !stored.app_version) {
+            this.showModelGate();
             return;
           }
           try {
@@ -186,7 +190,7 @@ const AdminConsole = {
           } catch (e) {
             this.clearStoredShopAccess();
             this.setLoginMsg(e.message);
-            this.showShopGate();
+            this.showModelGate();
           }
         } else {
           this.showForbidden();
@@ -207,11 +211,13 @@ const AdminConsole = {
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step3').classList.add('hidden');
     document.getElementById('admin-login-step4').classList.add('hidden');
+    document.getElementById('admin-login-step5').classList.add('hidden');
     document.getElementById('admin-refresh-btn').classList.add('hidden');
     document.getElementById('admin-logout-btn').classList.add('hidden');
+    this.setLoginProgress('user');
   },
 
-  showShopGate() {
+  showModelGate() {
     document.getElementById('admin-auth-gate').classList.remove('hidden');
     document.getElementById('admin-workspace').classList.add('hidden');
     document.getElementById('admin-forbidden-box').classList.add('hidden');
@@ -219,8 +225,41 @@ const AdminConsole = {
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step3').classList.add('hidden');
     document.getElementById('admin-login-step4').classList.remove('hidden');
+    document.getElementById('admin-login-step5').classList.add('hidden');
     document.getElementById('admin-refresh-btn').classList.add('hidden');
     document.getElementById('admin-logout-btn').classList.remove('hidden');
+    this.setLoginProgress('model');
+    document.getElementById('admin-model-input').focus();
+  },
+
+  showVersionGate() {
+    document.getElementById('admin-login-step1').classList.add('hidden');
+    document.getElementById('admin-login-step2').classList.add('hidden');
+    document.getElementById('admin-login-step3').classList.add('hidden');
+    document.getElementById('admin-login-step4').classList.add('hidden');
+    document.getElementById('admin-login-step5').classList.remove('hidden');
+    document.getElementById('admin-auth-subtitle').textContent = 'Confirm the app version for this deployment.';
+    document.getElementById('admin-selected-model').textContent = `Model: ${this.pendingModelCode || '—'}`;
+    this.setLoginProgress('version');
+  },
+
+  setLoginProgress(stage) {
+    const stages = ['user', 'password', 'model', 'version', 'console'];
+    const currentIndex = stages.indexOf(stage);
+    document.querySelectorAll('.admin-auth-step').forEach((item) => {
+      const index = stages.indexOf(item.dataset.authStage);
+      item.classList.toggle('active', index === currentIndex);
+      item.classList.toggle('complete', index < currentIndex);
+    });
+    const subtitles = {
+      user: 'Start with your administrator User ID.',
+      password: 'Enter the password for your administrator account.',
+      model: 'Identify the model assigned to this deployment.',
+      version: 'Confirm the app version for this deployment.',
+      console: 'Your Admin Console is ready.'
+    };
+    const subtitle = document.getElementById('admin-auth-subtitle');
+    if (subtitle) subtitle.textContent = subtitles[stage] || '';
   },
 
   showForbidden() {
@@ -231,6 +270,7 @@ const AdminConsole = {
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step3').classList.add('hidden');
     document.getElementById('admin-login-step4').classList.add('hidden');
+    document.getElementById('admin-login-step5').classList.add('hidden');
   },
 
   showWorkspace() {
@@ -282,6 +322,7 @@ const AdminConsole = {
       document.getElementById('admin-chip-email').textContent = `${data.name} (${data.username})`;
       document.getElementById('admin-login-step1').classList.add('hidden');
       document.getElementById('admin-login-step2').classList.remove('hidden');
+      this.setLoginProgress('password');
       document.getElementById('admin-login-password').focus();
     } catch (e) {
       this.setLoginMsg(e.message);
@@ -292,6 +333,7 @@ const AdminConsole = {
     this.setLoginMsg('');
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step1').classList.remove('hidden');
+    this.setLoginProgress('user');
   },
 
   async submitPassword() {
@@ -320,6 +362,8 @@ const AdminConsole = {
       this.setLoginMsg(data.message || 'Verification code sent to your Gmail.', false);
       document.getElementById('admin-login-step2').classList.add('hidden');
       document.getElementById('admin-login-step3').classList.remove('hidden');
+      this.setLoginProgress('password');
+      document.getElementById('admin-auth-subtitle').textContent = 'Additional verification is required to continue.';
       document.getElementById('admin-login-otp').focus();
     } catch (e) {
       this.setLoginMsg(e.message);
@@ -352,19 +396,35 @@ const AdminConsole = {
     }
   },
 
-  async submitShopAccess() {
-    const shopId = (document.getElementById('admin-shop-id-input')?.value || '').trim();
+  submitModel() {
+    const modelCode = (document.getElementById('admin-model-input')?.value || '').trim();
+    if (!modelCode) return this.setLoginMsg('Please enter the model code.');
+    this.setLoginMsg('');
+    this.pendingModelCode = modelCode;
+    this.showVersionGate();
+    document.getElementById('admin-app-version-input').focus();
+  },
+
+  backToModel() {
+    this.setLoginMsg('');
+    document.getElementById('admin-login-step5').classList.add('hidden');
+    document.getElementById('admin-login-step4').classList.remove('hidden');
+    this.setLoginProgress('model');
+    document.getElementById('admin-model-input').focus();
+  },
+
+  async submitVersion() {
     const appVersion = (document.getElementById('admin-app-version-input')?.value || '').trim();
-    if (!shopId || !appVersion) return this.setLoginMsg('Enter both Shop ID and App Version code.');
+    if (!appVersion) return this.setLoginMsg('Please enter the app version.');
     this.setLoginMsg('');
     this.showBootLoader();
     try {
       const data = await this.apiFetchJson('/api/system/verify-shop-access', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shop_id: shopId, app_version: appVersion })
+        body: JSON.stringify({ model_code: this.pendingModelCode, app_version: appVersion })
       });
-      this.setStoredShopAccess(data.shop_id, data.app_version);
+      this.setStoredShopAccess(data.shop_id, data.model_code, data.app_version);
       this.showWorkspace();
       await this.loadOverview();
     } catch (e) {
@@ -1045,8 +1105,8 @@ const AdminConsole = {
     }
   },
 
-  async syncToCloud() {
-    const btn = document.getElementById('admin-sync-btn');
+  async syncToCloud(button = document.getElementById('admin-sync-btn')) {
+    const btn = button;
     if (btn) btn.disabled = true;
     try {
       const res = await this.apiFetch('/api/system/sync-to-cloud', { method: 'POST' });

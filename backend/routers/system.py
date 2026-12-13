@@ -378,7 +378,8 @@ class AppIdentitySchema(BaseModel):
 
 
 class ShopAccessSchema(BaseModel):
-    shop_id: str
+    shop_id: Optional[str] = None
+    model_code: str
     app_version: str
 
 
@@ -412,13 +413,16 @@ def update_app_identity(payload: AppIdentitySchema, request: Request):
 @router.post("/verify-shop-access")
 def verify_shop_access(payload: ShopAccessSchema, request: Request):
     current = _require_admin(request)
-    shop_id = payload.shop_id.strip()
+    shop_id = payload.shop_id.strip() if payload.shop_id else ""
+    model_code = payload.model_code.strip()
     app_version = payload.app_version.strip()
-    if shop_id != SHOP_ID:
+    if shop_id and shop_id != SHOP_ID:
         raise HTTPException(status_code=403, detail="Shop ID does not match this deployed shop instance.")
-    if app_version and app_version != APP_VERSION:
+    if model_code != SHOP_MODEL_CODE:
+        raise HTTPException(status_code=403, detail="Model does not match this deployed shop instance.")
+    if app_version != APP_VERSION:
         raise HTTPException(status_code=403, detail="App Version does not match this deployed shop instance.")
-    log_activity("SHOP_ACCESS_VERIFY", f"Verified shop access for {shop_id}", user=current.get("username"))
+    log_activity("SHOP_ACCESS_VERIFY", f"Verified shop access for {SHOP_ID}", user=current.get("username"))
     return {
         "status": "success",
         "shop_id": SHOP_ID,
