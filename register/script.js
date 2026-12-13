@@ -93,7 +93,7 @@ const RegisterPortal = {
     const imgBox = document.getElementById('reg-captcha-img');
     const input = document.getElementById('reg-captcha-input');
     if (input) input.value = '';
-    if (imgBox) imgBox.innerHTML = `<span class="text-xs text-[#706E6B] animate-pulse">Loading Captcha...</span>`;
+    if (imgBox) imgBox.innerHTML = `<span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading Captcha…</span>`;
 
     try {
       const res = await fetch('/api/auth/captcha');
@@ -144,7 +144,7 @@ const RegisterPortal = {
 
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> <span>Verifying &amp; Sending OTP...</span>`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> <span>Verifying &amp; Sending OTP...</span>`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -208,7 +208,7 @@ const RegisterPortal = {
 
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> <span>Verifying OTP...</span>`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> <span>Verifying OTP...</span>`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -288,7 +288,7 @@ const RegisterPortal = {
 
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> <span>Saving Account to Server...</span>`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> <span>Saving Account to Server...</span>`;
       if (window.lucide) window.lucide.createIcons();
     }
 

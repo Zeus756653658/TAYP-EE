@@ -10,20 +10,20 @@
   <link rel="shortcut icon" href="/favicon.ico">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=1.9.0">
+  <link rel="stylesheet" href="/admin/style.css?v=1.9.1">
+  <link rel="stylesheet" href="/css/loading.css?v=1.0.0">
 </head>
 <body class="min-h-screen flex flex-col">
   <div id="admin-boot-loader" class="admin-boot-loader fixed inset-0 z-[140] select-none" role="status" aria-live="polite">
-    <div class="admin-loader-card">
-      <div class="admin-loader-spinner" aria-hidden="true"></div>
-      <strong>Loading Admin Console…</strong>
-      <span>Please wait a moment</span>
+    <div class="ui-loading-card">
+      <span class="ui-loading-spinner" aria-hidden="true"></span>
+      <span>Loading data…</span>
     </div>
   </div>
 
   <div id="admin-section-loader" class="hidden fixed inset-x-0 bottom-0 top-[48px] z-[80] bg-[#F3F3F3]/70 backdrop-blur-[1px] items-start justify-center pt-24" role="status" aria-live="polite">
-    <div class="admin-section-loader-card">
-      <div class="admin-loader-spinner small" aria-hidden="true"></div>
+    <div class="ui-loading-card">
+      <span class="ui-loading-spinner" aria-hidden="true"></span>
       <span>Loading data…</span>
     </div>
   </div>
@@ -282,7 +282,7 @@
               <tr><th class="px-4 py-2">File</th><th class="px-4 py-2">Size</th><th class="px-4 py-2">Records</th></tr>
             </thead>
             <tbody id="db-health-tbody" class="text-xs divide-y divide-[#F3F3F3]">
-              <tr><td colspan="3" class="py-6 text-center text-[#706E6B]">Loading database health...</td></tr>
+              <tr><td colspan="3" class="py-6 text-center"><span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading database health…</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -301,7 +301,7 @@
             <tr><th class="px-4 py-2">Time</th><th class="px-4 py-2">Source</th><th class="px-4 py-2">Error</th><th class="px-4 py-2">Path</th></tr>
           </thead>
           <tbody id="crash-log-tbody" class="text-xs divide-y divide-[#F3F3F3]">
-            <tr><td colspan="4" class="py-6 text-center text-[#706E6B]">Loading crash logs...</td></tr>
+            <tr><td colspan="4" class="py-6 text-center"><span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading crash logs…</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -392,7 +392,7 @@
               </tr>
             </thead>
             <tbody id="admin-users-tbody" class="text-xs divide-y divide-[#F3F3F3]">
-              <tr><td colspan="5" class="py-6 text-center text-[#706E6B]">Loading accounts...</td></tr>
+              <tr><td colspan="5" class="py-6 text-center"><span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading accounts…</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -453,7 +453,7 @@
               </tr>
             </thead>
             <tbody id="admin-catalog-tbody" class="text-xs divide-y divide-[#F3F3F3]">
-              <tr><td colspan="5" class="py-6 text-center text-[#706E6B]">Loading catalog...</td></tr>
+              <tr><td colspan="5" class="py-6 text-center"><span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading catalog…</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -578,7 +578,7 @@
             </tr>
           </thead>
           <tbody id="admin-logs-tbody" class="text-xs divide-y divide-[#F3F3F3]">
-            <tr><td colspan="4" class="py-6 text-center text-[#706E6B]">Loading logs...</td></tr>
+            <tr><td colspan="4" class="py-6 text-center"><span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading logs…</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -666,6 +666,6 @@
     </div>
   </div>
 
-  <script src="/admin/script.js?v=1.9.0"></script>
+  <script src="/admin/script.js?v=1.9.1"></script>
 </body>
 </html>

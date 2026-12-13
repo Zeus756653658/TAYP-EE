@@ -379,7 +379,7 @@ const BookingPortal = {
     const btn = document.getElementById('btn-submit-booking');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Confirming &amp; Syncing...</span>`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span><span>Confirming &amp; Syncing...</span>`;
       if (window.lucide) window.lucide.createIcons();
     }
 

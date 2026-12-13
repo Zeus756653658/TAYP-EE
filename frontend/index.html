@@ -53,7 +53,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   
   <!-- Enterprise UI CSS -->
-  <link rel="stylesheet" href="/css/custom.css?v=2.4.6">
+  <link rel="stylesheet" href="/css/custom.css?v=2.4.7">
+  <link rel="stylesheet" href="/css/loading.css?v=1.0.0">
 
   <!-- Immediate Session & Maintenance Lock Check to prevent screen flash on page reload -->
   <script>
@@ -99,10 +100,9 @@
 
   <!-- INSTANT BOOT LOADING OVERLAY -->
   <div id="app-boot-loader" class="app-boot-loader fixed inset-0 z-[140] select-none transition-opacity duration-300" role="status" aria-live="polite">
-    <div class="app-loader-card">
-      <div class="app-loader-spinner" aria-hidden="true"></div>
-      <strong>Loading…</strong>
-      <span>Please wait a moment</span>
+    <div class="ui-loading-card">
+      <span class="ui-loading-spinner" aria-hidden="true"></span>
+      <span>Loading data…</span>
     </div>
   </div>
 
@@ -1794,7 +1794,7 @@
                 </tr>
               </thead>
               <tbody id="settings-catalog-tbody" class="text-xs divide-y divide-[#F3F3F3]">
-                <tr><td colspan="4" class="py-4 text-center text-[#706E6B]">Loading services...</td></tr>
+                <tr><td colspan="4" class="py-4 text-center"><span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading services…</span></td></tr>
               </tbody>
             </table>
           </div>
@@ -2785,8 +2785,8 @@
   <script src="/js/sound.js?v=2.2.0"></script>
   <script src="/js/print.js?v=2.2.0"></script>
   <script src="/js/maintenance.js?v=2.4.1"></script>
-  <script src="/js/pos.js?v=2.2.0"></script>
-  <script src="/js/auth.js?v=2.2.0"></script>
+  <script src="/js/pos.js?v=2.2.1"></script>
+  <script src="/js/auth.js?v=2.2.1"></script>
   <script src="/js/app.js?v=2.4.6"></script>
 </body>
 </html>

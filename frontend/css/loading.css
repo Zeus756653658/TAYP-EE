@@ -1,0 +1,62 @@
+@keyframes taypee-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ui-loading-spinner {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 3px solid #E5E7EB;
+  border-top-color: #0176D3;
+  border-radius: 50%;
+  animation: taypee-loading-spin 0.8s linear infinite;
+}
+
+.ui-loading-spinner-sm {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+.ui-loading-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 180px;
+  min-height: 58px;
+  padding: 14px 18px;
+  border: 1px solid #DDDBDA;
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: #3E3E3C;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 30, 66, 0.12);
+}
+
+.ui-loading-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #706E6B;
+  font-size: 12px;
+}
+
+.app-boot-loader,
+.admin-boot-loader {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(243, 243, 243, 0.72);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  transition: opacity 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-loading-spinner {
+    animation: none;
+  }
+}

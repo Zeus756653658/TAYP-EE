@@ -260,7 +260,10 @@ const POS = {
     } else {
       if (emptyState) emptyState.classList.add('hidden');
       
-      container.innerHTML = this.cart.map((item, idx) => `
+      container.innerHTML = this.cart.map((item, idx) => {
+        const staffOptions = this.renderStaffOptions(item.staff_id, item.staff_name);
+        const staffIsLoading = staffOptions.includes('Loading Staff...');
+        return `
         <div class="p-2.5 mb-2 rounded bg-white border border-[#DDDBDA] flex flex-col gap-2 hover:border-[#0176D3] shadow-sm transition-all">
           <div class="flex items-start justify-between">
             <div class="flex-1 pr-2">
@@ -279,10 +282,11 @@ const POS = {
             <!-- Staff selector -->
             <div class="flex items-center gap-1.5">
               <span class="text-[#706E6B] text-[11px] font-semibold">Staff:</span>
+              ${staffIsLoading ? '<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>' : ''}
               <select onchange="POS.setStaff(${idx}, this.value, this.options[this.selectedIndex] ? this.options[this.selectedIndex].text : '')" 
                       class="bg-white border border-[#DDDBDA] text-[#181818] text-xs rounded px-1.5 py-0.5 focus:border-[#0176D3] focus:outline-none max-w-[150px] truncate"
                       title="Select attending staff/stylist">
-                ${this.renderStaffOptions(item.staff_id, item.staff_name)}
+                ${staffOptions}
               </select>
             </div>
 
@@ -294,7 +298,8 @@ const POS = {
             </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       if (window.lucide) window.lucide.createIcons();
     }

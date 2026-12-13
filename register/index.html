@@ -15,6 +15,7 @@
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
   <!-- Registration Stylesheet -->
   <link rel="stylesheet" href="/register/style.css">
+  <link rel="stylesheet" href="/css/loading.css?v=1.0.0">
 </head>
 <body>
 
@@ -137,7 +138,7 @@
             <div class="flex items-center gap-2.5">
               <!-- SVG Captcha Image Box -->
               <div id="reg-captcha-img" class="h-12 bg-white border border-[#DDDBDA] rounded flex items-center justify-center p-1 shrink-0 overflow-hidden shadow-sm min-w-[160px]">
-                <span class="text-xs text-[#706E6B]">Loading...</span>
+                <span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading…</span>
               </div>
 
               <!-- Captcha Code Input -->
@@ -300,6 +301,6 @@
   </div>
 
   <!-- Registration Script -->
-  <script src="/register/script.js"></script>
+  <script src="/register/script.js?v=1.0.1"></script>
 </body>
 </html>

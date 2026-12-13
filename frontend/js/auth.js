@@ -404,7 +404,7 @@ const AuthGate = {
     this.setMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Checking Account...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Checking Account...`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -458,7 +458,7 @@ const AuthGate = {
     this.setMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Verifying & Sending Code...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Verifying & Sending Code...`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -529,7 +529,7 @@ const AuthGate = {
     this.setMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Completing Login...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Completing Login...`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -830,7 +830,7 @@ const AuthGate = {
     const box = document.getElementById('auth-captcha-img-box');
     const input = document.getElementById('auth-captcha-input');
     if (input) input.value = '';
-    if (box) box.innerHTML = `<span class="text-xs text-[#706E6B] animate-pulse">Loading Captcha...</span>`;
+    if (box) box.innerHTML = `<span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading Captcha…</span>`;
 
     try {
       const res = await fetch('/api/auth/captcha', { credentials: 'same-origin' });
@@ -878,7 +878,7 @@ const AuthGate = {
     this.setResetMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Verifying Captcha...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Verifying Captcha...`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -943,7 +943,7 @@ const AuthGate = {
     this.setResetMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Resetting Password & Logging In...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Resetting Password & Logging In...`;
       if (window.lucide) window.lucide.createIcons();
     }
 

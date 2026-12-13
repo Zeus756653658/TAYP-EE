@@ -93,7 +93,7 @@ const RepassPortal = {
     const imgBox = document.getElementById('repass-captcha-img');
     const input = document.getElementById('repass-captcha-input');
     if (input) input.value = '';
-    if (imgBox) imgBox.innerHTML = `<span class="text-xs text-[#706E6B] animate-pulse">Loading Captcha...</span>`;
+    if (imgBox) imgBox.innerHTML = `<span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading Captcha…</span>`;
 
     try {
       const res = await fetch('/api/auth/captcha');
@@ -126,7 +126,7 @@ const RepassPortal = {
     this.setMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Verifying Captcha & Sending OTP...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Verifying Captcha & Sending OTP...`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -188,7 +188,7 @@ const RepassPortal = {
     this.setMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Verifying OTP...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Verifying OTP...`;
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -259,7 +259,7 @@ const RepassPortal = {
     this.setMessage('');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Updating Password in System...`;
+      btn.innerHTML = `<span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span> Updating Password in System...`;
       if (window.lucide) window.lucide.createIcons();
     }
 

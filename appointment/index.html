@@ -15,6 +15,7 @@
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
   <!-- Custom Stylesheet -->
   <link rel="stylesheet" href="/appointment/style.css">
+  <link rel="stylesheet" href="/css/loading.css?v=1.0.0">
 </head>
 <body>
 
@@ -144,7 +145,7 @@
           <!-- Services Grid -->
           <div id="services-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
             <!-- Dynamically loaded -->
-            <div class="p-4 text-center text-xs text-[#706E6B] col-span-full">Loading salon services...</div>
+            <div class="p-4 text-center col-span-full"><span class="ui-loading-inline"><span class="ui-loading-spinner ui-loading-spinner-sm" aria-hidden="true"></span>Loading salon services…</span></div>
           </div>
 
           <!-- Selected Services Summary Bar -->
@@ -342,6 +343,6 @@
   </div>
 
   <!-- Booking Script -->
-  <script src="/appointment/script.js"></script>
+  <script src="/appointment/script.js?v=1.0.1"></script>
 </body>
 </html>
