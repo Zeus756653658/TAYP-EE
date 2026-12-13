@@ -1182,27 +1182,31 @@ const App = {
 
         return `
         <div onclick="App.quickAddPOSProduct('${p.id}')" 
-             class="relative bg-white border ${inCartQty > 0 ? 'border-[#0176D3] ring-1 ring-[#0176D3]/30 bg-[#F8FCFF]' : 'border-[#DDDBDA]'} hover:border-[#0176D3] hover:shadow-md rounded p-3 cursor-pointer flex flex-col justify-between transition-all group slds-card-hover ${isOut ? 'opacity-70' : ''}">
-          ${inCartQty > 0 ? `<span class="absolute -top-2 -right-2 px-1.5 py-0.5 rounded-full bg-[#0176D3] text-white text-[10px] font-extrabold font-mono shadow-md">${inCartQty} in cart</span>` : ''}
-          <div>
-            <div class="flex items-center justify-between gap-1 mb-1.5">
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded truncate max-w-[65%]" style="background-color: ${meta.bgColor}; color: ${meta.color}">
+             class="group relative overflow-hidden bg-white border ${inCartQty > 0 ? 'border-[#0176D3] ring-1 ring-[#0176D3]/20 bg-[#F8FCFF]' : 'border-[#E3E8EF]'} hover:border-[#0176D3] hover:shadow-md rounded-2xl p-[18px] shadow-sm cursor-pointer flex flex-col justify-between min-h-[166px] transition-all ${isOut ? 'opacity-70' : ''}">
+          <span class="absolute inset-y-0 left-0 w-1 ${inCartQty > 0 ? 'bg-[#0176D3]' : 'bg-[#E8F3FC] group-hover:bg-[#0176D3]'} transition-colors"></span>
+          <div class="pl-1">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full truncate max-w-[65%]" style="background-color: ${meta.bgColor}; color: ${meta.color}">
                 ${meta.emoji} ${meta.cleanName}
               </span>
               ${stockBadge}
             </div>
-            <h4 class="font-bold text-[#181818] text-xs group-hover:text-[#0176D3] transition-colors line-clamp-2">${p.name}</h4>
+            <h4 class="font-extrabold text-[#17212B] text-base leading-snug group-hover:text-[#0176D3] transition-colors line-clamp-2">${p.name}</h4>
           </div>
 
-          <div class="flex items-center justify-between mt-3 pt-2 border-t border-[#F3F3F3]">
-            <span class="text-sm font-extrabold text-[#0176D3] font-mono">₹${Number(p.price || 0).toFixed(2)}</span>
-            <div class="flex items-center gap-1">
-              <button onclick="event.stopPropagation(); App.openEditProductModal('${p.id}')" class="opacity-0 group-hover:opacity-100 w-6 h-6 rounded bg-[#F3F3F3] hover:bg-[#DDDBDA] text-[#3E3E3C] flex items-center justify-center transition-all" title="Quick Edit Price / Name">
-                <i data-lucide="edit-3" class="w-3 h-3"></i>
+          <div class="flex items-end justify-between gap-2 pl-1 mt-5 pt-3 border-t border-[#EDF0F3]">
+            <div class="min-w-0">
+              <span class="block text-[10px] uppercase tracking-wider text-[#7B8792]">Price</span>
+              <span class="text-[21px] font-extrabold text-[#17212B] font-mono">₹${Number(p.price || 0).toFixed(2)}</span>
+              ${inCartQty > 0 ? `<span class="block text-[9px] font-bold text-[#0176D3]">${inCartQty} in cart</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="event.stopPropagation(); App.openEditProductModal('${p.id}')" class="w-[38px] h-[38px] rounded-lg border border-[#E3E8EF] bg-[#F1F4F7] hover:bg-[#E7EDF3] text-[#435465] flex items-center justify-center transition-all" title="Edit Price / Name" aria-label="Edit item">
+                <i data-lucide="edit-3" class="w-4 h-4"></i>
               </button>
-              <span class="w-6 h-6 rounded ${inCartQty > 0 ? 'bg-[#0176D3] text-white' : 'bg-[#EBF7FE] text-[#0176D3] group-hover:bg-[#0176D3] group-hover:text-white'} flex items-center justify-center transition-all">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              </span>
+              <button type="button" onclick="event.stopPropagation(); App.quickAddPOSProduct('${p.id}')" class="h-[38px] px-4 rounded-lg bg-[#0176D3] hover:bg-[#014486] text-white flex items-center justify-center gap-1 font-bold text-xs transition-all" aria-label="Add item to bill">
+                <i data-lucide="plus" class="w-4 h-4"></i><span>Add</span>
+              </button>
             </div>
           </div>
         </div>
