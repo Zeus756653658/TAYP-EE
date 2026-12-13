@@ -320,7 +320,7 @@
   </div>
 
   <!-- GLOBAL HEADER (Top Navy Bar) -->
-  <header class="h-12 bg-[#001E42] text-white px-2 sm:px-4 flex items-center justify-between sticky top-0 z-40 shadow-md">
+  <header id="global-app-header" class="h-12 bg-[#001E42] text-white px-2 sm:px-4 flex items-center justify-between gap-1 sm:gap-2 sticky top-0 z-40 shadow-md">
     <!-- Left: Waffle Icon + Cloud Branding -->
     <div class="flex items-center gap-2 sm:gap-3 shrink-0">
       <div onclick="App.toggleAppLauncher()" class="slds-waffle cursor-pointer hover:opacity-90 p-1.5 rounded hover:bg-[#032D60] transition-all active:scale-95" title="App Launcher">
@@ -339,10 +339,10 @@
             </g>
           </svg>
         </div>
-        <div class="leading-tight">
+        <div id="header-branding-text" class="leading-tight">
           <div class="flex items-center gap-1.5">
             <h1 id="header-store-name" class="font-extrabold text-xs tracking-wider text-white uppercase">TAYP EE</h1>
-            <span class="bg-[#FE9339]/25 text-[#FE9339] border border-[#FE9339]/50 text-[9px] font-black px-1.5 py-0.2 rounded uppercase tracking-wider shrink-0">v2.0.0.000 BETA</span>
+            <span id="header-version-badge" class="bg-[#FE9339]/25 text-[#FE9339] border border-[#FE9339]/50 text-[9px] font-black px-1.5 py-0.2 rounded uppercase tracking-wider shrink-0">v2.0.0.000 BETA</span>
           </div>
           <div class="text-[10px] text-[#A8C7FA] hidden sm:block">Cloud POS Suite</div>
         </div>
@@ -393,12 +393,12 @@
       </div>
 
       <!-- Refresh Cloud Data -->
-      <button onclick="App.refreshAllData()" class="p-1.5 rounded hover:bg-[#032D60] text-[#A8C7FA] hover:text-white transition-colors" title="Refresh Live Data">
+      <button onclick="App.refreshAllData()" class="header-refresh-control p-1.5 rounded hover:bg-[#032D60] text-[#A8C7FA] hover:text-white transition-colors" title="Refresh Live Data">
         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
       </button>
 
       <!-- Setup Gear -->
-      <button onclick="App.switchTab('settings')" class="p-1.5 rounded hover:bg-[#032D60] text-[#A8C7FA] hover:text-white transition-colors" title="Setup / Settings">
+      <button onclick="App.switchTab('settings')" class="header-settings-control p-1.5 rounded hover:bg-[#032D60] text-[#A8C7FA] hover:text-white transition-colors" title="Setup / Settings">
         <i data-lucide="settings" class="w-3.5 h-3.5"></i>
       </button>
 
@@ -569,7 +569,7 @@
                      class="w-full slds-input pl-8 pr-3 py-1.5 text-xs">
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar w-full sm:w-auto">
               <select id="pos-sort-select" onchange="App.posSortBy = this.value; App.renderPOSProductsGrid();" class="slds-input px-2 py-1.5 text-[11px] font-semibold text-[#3E3E3C]" title="Sort Products">
                 <option value="default">Sort: Default</option>
                 <option value="price-asc">Price: Low → High</option>
@@ -614,7 +614,7 @@
             </div>
 
             <!-- View Mode Switcher & Count Badge -->
-            <div class="flex items-center gap-1.5 shrink-0 justify-between sm:justify-end">
+            <div class="flex items-center gap-1.5 shrink-0 justify-between sm:justify-end w-full sm:w-auto overflow-x-auto no-scrollbar">
               <!-- Type Filter Pills (All / Services / Products) -->
               <div class="flex items-center bg-white p-0.5 rounded border border-[#DDDBDA]">
                 <button id="pos-type-all" onclick="App.filterPOSType('all')" class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0176D3] text-white transition-all">All</button>
@@ -2787,6 +2787,6 @@
   <script src="/js/maintenance.js?v=2.4.1"></script>
   <script src="/js/pos.js?v=2.2.0"></script>
   <script src="/js/auth.js?v=2.2.0"></script>
-  <script src="/js/app.js?v=2.4.5"></script>
+  <script src="/js/app.js?v=2.4.6"></script>
 </body>
 </html>
