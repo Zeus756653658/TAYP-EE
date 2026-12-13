@@ -67,6 +67,31 @@ const AdminConsole = {
     try { return localStorage.getItem('taypee_session_token') || ''; } catch (_) { return ''; }
   },
 
+  getStoredShopAccess() {
+    try {
+      return {
+        shop_id: localStorage.getItem('taypee_admin_shop_id') || '',
+        app_version: localStorage.getItem('taypee_admin_app_version') || ''
+      };
+    } catch (_) {
+      return { shop_id: '', app_version: '' };
+    }
+  },
+
+  setStoredShopAccess(shopId, appVersion) {
+    try {
+      localStorage.setItem('taypee_admin_shop_id', shopId);
+      localStorage.setItem('taypee_admin_app_version', appVersion);
+    } catch (_) {}
+  },
+
+  clearStoredShopAccess() {
+    try {
+      localStorage.removeItem('taypee_admin_shop_id');
+      localStorage.removeItem('taypee_admin_app_version');
+    } catch (_) {}
+  },
+
   setToken(token) {
     try {
       if (token) localStorage.setItem('taypee_session_token', token);
@@ -145,8 +170,24 @@ const AdminConsole = {
       if (data.authenticated && data.user) {
         this.currentUser = data.user;
         if (data.user.role === 'admin') {
-          this.showWorkspace();
-          await this.loadOverview();
+          const stored = this.getStoredShopAccess();
+          if (!stored.shop_id || !stored.app_version) {
+            this.showShopGate();
+            return;
+          }
+          try {
+            await this.apiFetchJson('/api/system/verify-shop-access', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(stored)
+            });
+            this.showWorkspace();
+            await this.loadOverview();
+          } catch (e) {
+            this.clearStoredShopAccess();
+            this.setLoginMsg(e.message);
+            this.showShopGate();
+          }
         } else {
           this.showForbidden();
         }
@@ -165,8 +206,21 @@ const AdminConsole = {
     document.getElementById('admin-login-step1').classList.remove('hidden');
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step3').classList.add('hidden');
+    document.getElementById('admin-login-step4').classList.add('hidden');
     document.getElementById('admin-refresh-btn').classList.add('hidden');
     document.getElementById('admin-logout-btn').classList.add('hidden');
+  },
+
+  showShopGate() {
+    document.getElementById('admin-auth-gate').classList.remove('hidden');
+    document.getElementById('admin-workspace').classList.add('hidden');
+    document.getElementById('admin-forbidden-box').classList.add('hidden');
+    document.getElementById('admin-login-step1').classList.add('hidden');
+    document.getElementById('admin-login-step2').classList.add('hidden');
+    document.getElementById('admin-login-step3').classList.add('hidden');
+    document.getElementById('admin-login-step4').classList.remove('hidden');
+    document.getElementById('admin-refresh-btn').classList.add('hidden');
+    document.getElementById('admin-logout-btn').classList.remove('hidden');
   },
 
   showForbidden() {
@@ -176,6 +230,7 @@ const AdminConsole = {
     document.getElementById('admin-login-step1').classList.add('hidden');
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step3').classList.add('hidden');
+    document.getElementById('admin-login-step4').classList.add('hidden');
   },
 
   showWorkspace() {
@@ -256,6 +311,7 @@ const AdminConsole = {
 
       if (data.status === 'authenticated') {
         if (data.session_token) this.setToken(data.session_token);
+        this.clearStoredShopAccess();
         await this.checkAuth();
         return;
       }
@@ -287,7 +343,30 @@ const AdminConsole = {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Invalid verification code.');
       if (data.session_token) this.setToken(data.session_token);
+      this.clearStoredShopAccess();
       await this.checkAuth();
+    } catch (e) {
+      this.setLoginMsg(e.message);
+    } finally {
+      setTimeout(() => this.hideBootLoader(), 300);
+    }
+  },
+
+  async submitShopAccess() {
+    const shopId = (document.getElementById('admin-shop-id-input')?.value || '').trim();
+    const appVersion = (document.getElementById('admin-app-version-input')?.value || '').trim();
+    if (!shopId || !appVersion) return this.setLoginMsg('Enter both Shop ID and App Version code.');
+    this.setLoginMsg('');
+    this.showBootLoader();
+    try {
+      const data = await this.apiFetchJson('/api/system/verify-shop-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shop_id: shopId, app_version: appVersion })
+      });
+      this.setStoredShopAccess(data.shop_id, data.app_version);
+      this.showWorkspace();
+      await this.loadOverview();
     } catch (e) {
       this.setLoginMsg(e.message);
     } finally {
@@ -301,6 +380,7 @@ const AdminConsole = {
       await this.apiFetch('/api/auth/logout', { method: 'POST' });
     } catch (_) {}
     this.setToken('');
+    this.clearStoredShopAccess();
     this.currentUser = null;
     this.showAuthGate();
     setTimeout(() => this.hideBootLoader(), 300);
@@ -399,11 +479,6 @@ const AdminConsole = {
       this.infrastructureOverview = data;
 
       const identity = data.identity || {};
-      document.getElementById('kpi-shop-model').textContent = identity.model_code || 'Not configured';
-      document.getElementById('kpi-shop-id').textContent = `${identity.shop_id || 'SHOP'} • ${identity.shop_name || ''}`;
-      document.getElementById('kpi-app-version').textContent = identity.app_version || 'Unknown';
-      document.getElementById('kpi-app-build').textContent = `Build ${identity.app_build || 'Unknown'} • ${identity.stage || ''}`;
-
       const db = data.database || {};
       document.getElementById('kpi-db-status').innerHTML = db.status === 'healthy'
         ? '<span class="text-[#2E844A]">Healthy</span>'
@@ -414,10 +489,15 @@ const AdminConsole = {
 
       const cloudConnected = Boolean(data.cloud?.is_connected);
       const inMaintenance = Boolean(data.maintenance?.in_maintenance);
-      document.getElementById('kpi-cloud-maint-status').innerHTML = cloudConnected
-        ? '<span class="text-[#2E844A]">Cloud Connected</span>'
-        : '<span class="text-[#EA001E]">Cloud Offline</span>';
-      document.getElementById('kpi-cloud-maint-sub').textContent = inMaintenance ? 'Maintenance lock active' : 'Maintenance status: Normal';
+      document.getElementById('kpi-cloud-status').innerHTML = cloudConnected
+        ? '<span class="text-[#2E844A]">Connected</span>'
+        : '<span class="text-[#EA001E]">Offline</span>';
+      document.getElementById('kpi-cloud-sub').textContent = data.cloud?.tables_created ? 'Tables verified' : 'Local JSON mode';
+      document.getElementById('kpi-maint-status').innerHTML = inMaintenance
+        ? '<span class="text-[#EA001E]">Locked</span>'
+        : '<span class="text-[#2E844A]">Normal</span>';
+      document.getElementById('kpi-maint-sub').textContent = data.maintenance?.next_window_label || 'Scheduled operation status';
+      document.getElementById('kpi-crash-count').textContent = `${data.crash?.count || 0}`;
 
       this.databaseHealth = db;
       this.shopRegistry = await this.apiFetchJson('/api/system/shop-registry').catch(() => null);

@@ -377,6 +377,11 @@ class AppIdentitySchema(BaseModel):
     app_build: Optional[str] = None
 
 
+class ShopAccessSchema(BaseModel):
+    shop_id: str
+    app_version: str
+
+
 @router.post("/update-app-identity")
 def update_app_identity(payload: AppIdentitySchema, request: Request):
     current = _require_admin(request)
@@ -402,6 +407,24 @@ def update_app_identity(payload: AppIdentitySchema, request: Request):
     save_json("app_identity", identity, skip_cloud=True)
     log_activity("APP_IDENTITY_UPDATE", f"Updated app identity to {app_version}", user=current.get("username"))
     return {"status": "success", "message": "App identity saved.", "identity": identity}
+
+
+@router.post("/verify-shop-access")
+def verify_shop_access(payload: ShopAccessSchema, request: Request):
+    current = _require_admin(request)
+    shop_id = payload.shop_id.strip()
+    app_version = payload.app_version.strip()
+    if shop_id != SHOP_ID:
+        raise HTTPException(status_code=403, detail="Shop ID does not match this deployed shop instance.")
+    if app_version and app_version != APP_VERSION:
+        raise HTTPException(status_code=403, detail="App Version does not match this deployed shop instance.")
+    log_activity("SHOP_ACCESS_VERIFY", f"Verified shop access for {shop_id}", user=current.get("username"))
+    return {
+        "status": "success",
+        "shop_id": SHOP_ID,
+        "app_version": APP_VERSION,
+        "model_code": SHOP_MODEL_CODE
+    }
 
 
 @router.get("/shop-registry")
