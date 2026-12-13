@@ -25,8 +25,6 @@ const AdminConsole = {
   editingUserId: null,
   editingProductId: null,
   pendingUsername: null,
-  pendingModelCode: null,
-  loadingDeploymentVersion: false,
   challengeId: null,
   bootLoaderHideTimer: null,
   sectionLoaderTimer: null,
@@ -69,34 +67,6 @@ const AdminConsole = {
     try { return localStorage.getItem('taypee_session_token') || ''; } catch (_) { return ''; }
   },
 
-  getStoredShopAccess() {
-    try {
-      return {
-        shop_id: localStorage.getItem('taypee_admin_shop_id') || '',
-        model_code: localStorage.getItem('taypee_admin_model_code') || '',
-        app_version: localStorage.getItem('taypee_admin_app_version') || ''
-      };
-    } catch (_) {
-      return { shop_id: '', model_code: '', app_version: '' };
-    }
-  },
-
-  setStoredShopAccess(shopId, modelCode, appVersion) {
-    try {
-      localStorage.setItem('taypee_admin_shop_id', shopId);
-      localStorage.setItem('taypee_admin_model_code', modelCode);
-      localStorage.setItem('taypee_admin_app_version', appVersion);
-    } catch (_) {}
-  },
-
-  clearStoredShopAccess() {
-    try {
-      localStorage.removeItem('taypee_admin_shop_id');
-      localStorage.removeItem('taypee_admin_model_code');
-      localStorage.removeItem('taypee_admin_app_version');
-    } catch (_) {}
-  },
-
   setToken(token) {
     try {
       if (token) localStorage.setItem('taypee_session_token', token);
@@ -137,6 +107,11 @@ const AdminConsole = {
 
   async init() {
     this.showBootLoader();
+    try {
+      localStorage.removeItem('taypee_admin_shop_id');
+      localStorage.removeItem('taypee_admin_model_code');
+      localStorage.removeItem('taypee_admin_app_version');
+    } catch (_) {}
     const fallback = setTimeout(() => this.hideBootLoader(), 15000);
     window.addEventListener('error', (event) => this.captureBrowserCrash({
       message: event.message || 'Unknown browser error',
@@ -175,24 +150,8 @@ const AdminConsole = {
       if (data.authenticated && data.user) {
         this.currentUser = data.user;
         if (data.user.role === 'admin') {
-          const stored = this.getStoredShopAccess();
-          if (!stored.shop_id || !stored.model_code || !stored.app_version) {
-            this.showModelGate();
-            return;
-          }
-          try {
-            await this.apiFetchJson('/api/system/verify-shop-access', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(stored)
-            });
-            this.showWorkspace();
-            await this.loadOverview();
-          } catch (e) {
-            this.clearStoredShopAccess();
-            this.setLoginMsg(e.message);
-            this.showModelGate();
-          }
+          this.showWorkspace();
+          await this.loadOverview();
         } else {
           this.showForbidden();
         }
@@ -211,65 +170,13 @@ const AdminConsole = {
     document.getElementById('admin-login-step1').classList.remove('hidden');
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step3').classList.add('hidden');
-    document.getElementById('admin-login-step4').classList.add('hidden');
-    document.getElementById('admin-login-step5').classList.add('hidden');
     document.getElementById('admin-refresh-btn').classList.add('hidden');
     document.getElementById('admin-logout-btn').classList.add('hidden');
     this.setLoginProgress('user');
   },
 
-  showModelGate() {
-    document.getElementById('admin-auth-gate').classList.remove('hidden');
-    document.getElementById('admin-workspace').classList.add('hidden');
-    document.getElementById('admin-forbidden-box').classList.add('hidden');
-    document.getElementById('admin-login-step1').classList.add('hidden');
-    document.getElementById('admin-login-step2').classList.add('hidden');
-    document.getElementById('admin-login-step3').classList.add('hidden');
-    document.getElementById('admin-login-step4').classList.remove('hidden');
-    document.getElementById('admin-login-step5').classList.add('hidden');
-    document.getElementById('admin-refresh-btn').classList.add('hidden');
-    document.getElementById('admin-logout-btn').classList.remove('hidden');
-    this.setLoginProgress('model');
-    document.getElementById('admin-model-input').focus();
-  },
-
-  showVersionGate() {
-    document.getElementById('admin-login-step1').classList.add('hidden');
-    document.getElementById('admin-login-step2').classList.add('hidden');
-    document.getElementById('admin-login-step3').classList.add('hidden');
-    document.getElementById('admin-login-step4').classList.add('hidden');
-    document.getElementById('admin-login-step5').classList.remove('hidden');
-    document.getElementById('admin-auth-subtitle').textContent = 'Confirm the app version for this deployment.';
-    document.getElementById('admin-selected-model').textContent = `Model: ${this.pendingModelCode || '—'}`;
-    this.setLoginProgress('version');
-    this.loadDeploymentVersion();
-  },
-
-  async loadDeploymentVersion() {
-    const input = document.getElementById('admin-app-version-input');
-    const button = document.getElementById('admin-step5-btn');
-    const note = document.getElementById('admin-live-version-note');
-    this.loadingDeploymentVersion = true;
-    input.value = '';
-    button.disabled = true;
-    note.textContent = 'Loading version from this deployment…';
-    try {
-      const data = await this.apiFetchJson('/api/system/version');
-      const version = String(data?.version || '').trim();
-      if (!version) throw new Error('The deployment did not return an app version.');
-      input.value = version;
-      note.textContent = `Live deployment version: ${version}`;
-    } catch (e) {
-      note.textContent = 'Could not load the live version. Enter the version configured for this deployment.';
-      this.setLoginMsg(`Could not load deployment version: ${e.message}`);
-    } finally {
-      this.loadingDeploymentVersion = false;
-      button.disabled = false;
-    }
-  },
-
   setLoginProgress(stage) {
-    const stages = ['user', 'password', 'model', 'version', 'console'];
+    const stages = ['user', 'password', 'console'];
     const currentIndex = stages.indexOf(stage);
     document.querySelectorAll('.admin-auth-step').forEach((item) => {
       const index = stages.indexOf(item.dataset.authStage);
@@ -279,8 +186,6 @@ const AdminConsole = {
     const subtitles = {
       user: 'Start with your administrator User ID.',
       password: 'Enter the password for your administrator account.',
-      model: 'Identify the model assigned to this deployment.',
-      version: 'Confirm the app version for this deployment.',
       console: 'Your Admin Console is ready.'
     };
     const subtitle = document.getElementById('admin-auth-subtitle');
@@ -294,8 +199,6 @@ const AdminConsole = {
     document.getElementById('admin-login-step1').classList.add('hidden');
     document.getElementById('admin-login-step2').classList.add('hidden');
     document.getElementById('admin-login-step3').classList.add('hidden');
-    document.getElementById('admin-login-step4').classList.add('hidden');
-    document.getElementById('admin-login-step5').classList.add('hidden');
   },
 
   showWorkspace() {
@@ -378,7 +281,6 @@ const AdminConsole = {
 
       if (data.status === 'authenticated') {
         if (data.session_token) this.setToken(data.session_token);
-        this.clearStoredShopAccess();
         await this.checkAuth();
         return;
       }
@@ -412,47 +314,7 @@ const AdminConsole = {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Invalid verification code.');
       if (data.session_token) this.setToken(data.session_token);
-      this.clearStoredShopAccess();
       await this.checkAuth();
-    } catch (e) {
-      this.setLoginMsg(e.message);
-    } finally {
-      setTimeout(() => this.hideBootLoader(), 300);
-    }
-  },
-
-  submitModel() {
-    const modelCode = (document.getElementById('admin-model-input')?.value || '').trim();
-    if (!modelCode) return this.setLoginMsg('Please enter the model code.');
-    this.setLoginMsg('');
-    this.pendingModelCode = modelCode;
-    this.showVersionGate();
-    document.getElementById('admin-app-version-input').focus();
-  },
-
-  backToModel() {
-    this.setLoginMsg('');
-    document.getElementById('admin-login-step5').classList.add('hidden');
-    document.getElementById('admin-login-step4').classList.remove('hidden');
-    this.setLoginProgress('model');
-    document.getElementById('admin-model-input').focus();
-  },
-
-  async submitVersion() {
-    if (this.loadingDeploymentVersion) return;
-    const appVersion = (document.getElementById('admin-app-version-input')?.value || '').trim();
-    if (!appVersion) return this.setLoginMsg('Please enter the app version.');
-    this.setLoginMsg('');
-    this.showBootLoader();
-    try {
-      const data = await this.apiFetchJson('/api/system/verify-shop-access', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model_code: this.pendingModelCode, app_version: appVersion })
-      });
-      this.setStoredShopAccess(data.shop_id, data.model_code, data.app_version);
-      this.showWorkspace();
-      await this.loadOverview();
     } catch (e) {
       this.setLoginMsg(e.message);
     } finally {
@@ -466,7 +328,6 @@ const AdminConsole = {
       await this.apiFetch('/api/auth/logout', { method: 'POST' });
     } catch (_) {}
     this.setToken('');
-    this.clearStoredShopAccess();
     this.currentUser = null;
     this.showAuthGate();
     setTimeout(() => this.hideBootLoader(), 300);
@@ -623,7 +484,7 @@ const AdminConsole = {
       <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <div class="text-xs font-bold text-[#181818]">${shop.shop_name || 'Unnamed Shop'} <span class="font-mono text-[10px] text-[#0176D3]">${shop.shop_id || ''}</span></div>
-          <div class="text-[11px] text-[#706E6B]">${shop.model_code || ''} • ${shop.app_version || ''} • ${shop.app_build || ''}</div>
+          <div class="text-[11px] text-[#706E6B]">${shop.app_version || ''} • ${shop.app_build || ''}</div>
         </div>
         <span class="px-2 py-0.5 rounded border text-[10px] font-bold ${shop.is_current ? 'bg-[#EBF5EE] text-[#2E844A] border-[#A3D9B5]' : 'bg-[#F3F3F3] text-[#706E6B] border-[#DDDBDA]'}">${shop.is_current ? 'Current Instance' : shop.environment || 'registered'}</span>
       </div>
@@ -631,7 +492,6 @@ const AdminConsole = {
 
     document.getElementById('registry-shop-id').value = current.shop_id || 'SHOP-001';
     document.getElementById('registry-shop-name').value = current.shop_name || '';
-    document.getElementById('registry-model-code').value = current.model_code || '';
     document.getElementById('registry-environment').value = current.environment || 'production';
   },
 
@@ -643,7 +503,6 @@ const AdminConsole = {
         body: JSON.stringify({
           shop_id: document.getElementById('registry-shop-id').value.trim(),
           shop_name: document.getElementById('registry-shop-name').value.trim(),
-          model_code: document.getElementById('registry-model-code').value.trim(),
           environment: document.getElementById('registry-environment').value
         })
       });
@@ -658,14 +517,14 @@ const AdminConsole = {
     const overview = this.infrastructureOverview || {};
     const identity = overview.identity || {};
     document.getElementById('setting-app-name').value = identity.app_name || '';
-    document.getElementById('setting-app-version').value = identity.app_version || '';
     document.getElementById('setting-cloud-url').value = overview.cloud?.supabase_url || '';
   },
 
   async saveInfrastructureSettings() {
     const appName = document.getElementById('setting-app-name').value.trim();
-    const appVersion = document.getElementById('setting-app-version').value.trim();
-    if (!appName || !appVersion) return this.showToast('App name and version are required.', true);
+    const appVersion = this.infrastructureOverview?.identity?.app_version || '';
+    if (!appName) return this.showToast('App name is required.', true);
+    if (!appVersion) return this.showToast('Current app version is unavailable. Refresh and try again.', true);
     try {
       const res = await this.apiFetchJson('/api/system/update-app-identity', {
         method: 'POST',

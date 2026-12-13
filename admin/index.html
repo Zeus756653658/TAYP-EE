@@ -10,7 +10,7 @@
   <link rel="shortcut icon" href="/favicon.ico">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
-  <link rel="stylesheet" href="/admin/style.css?v=1.7.0">
+  <link rel="stylesheet" href="/admin/style.css?v=1.9.0">
 </head>
 <body class="min-h-screen flex flex-col">
   <div id="admin-boot-loader" class="admin-boot-loader fixed inset-0 z-[140] select-none" role="status" aria-live="polite">
@@ -82,16 +82,8 @@
             <span class="admin-auth-step-number">02</span>
             <span><strong>Password</strong><small>Verify your credentials</small></span>
           </div>
-          <div class="admin-auth-step" data-auth-stage="model">
-            <span class="admin-auth-step-number">03</span>
-            <span><strong>Model</strong><small>Select this deployment model</small></span>
-          </div>
-          <div class="admin-auth-step" data-auth-stage="version">
-            <span class="admin-auth-step-number">04</span>
-            <span><strong>Version</strong><small>Confirm the app version</small></span>
-          </div>
           <div class="admin-auth-step" data-auth-stage="console">
-            <span class="admin-auth-step-number">05</span>
+            <span class="admin-auth-step-number">03</span>
             <span><strong>Admin Console</strong><small>Open your control center</small></span>
           </div>
         </div>
@@ -152,32 +144,6 @@
           <button id="admin-step3-btn" onclick="AdminConsole.submitOtp()" class="admin-auth-submit w-full py-3 rounded-lg bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all">
             <span>Verify &amp; Continue</span><i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
-        </div>
-
-        <div id="admin-login-step4" class="admin-auth-form hidden space-y-4">
-          <div class="admin-auth-stage-label"><span>STEP 03</span><span>DEPLOYMENT IDENTITY</span></div>
-          <div>
-            <label for="admin-model-input" class="admin-auth-label">Model</label>
-            <input id="admin-model-input" type="text" autocomplete="off" placeholder="e.g. TAYP-POS-01" class="admin-auth-input w-full slds-input px-4 py-3 text-sm font-mono">
-            <p class="admin-auth-hint">Enter the model code assigned to this shop deployment.</p>
-          </div>
-          <button id="admin-step4-btn" onclick="AdminConsole.submitModel()" class="admin-auth-submit w-full py-3 rounded-lg bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all">
-            <span>Continue to Version</span><i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
-        </div>
-
-        <div id="admin-login-step5" class="admin-auth-form hidden space-y-4">
-          <div class="admin-auth-stage-label"><span>STEP 04</span><span>VERSION CHECK</span></div>
-          <div>
-            <label for="admin-app-version-input" class="admin-auth-label">App Version</label>
-            <input id="admin-app-version-input" type="text" autocomplete="off" placeholder="e.g. v2.0.0.000 BETA" class="admin-auth-input w-full slds-input px-4 py-3 text-sm font-mono">
-            <p id="admin-selected-model" class="admin-auth-hint">Model: —</p>
-            <p id="admin-live-version-note" class="admin-auth-hint">The current deployment version will load here.</p>
-          </div>
-          <button id="admin-step5-btn" onclick="AdminConsole.submitVersion()" class="admin-auth-submit w-full py-3 rounded-lg bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all">
-            <span>Verify &amp; Open Console</span><i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
-          <button onclick="AdminConsole.backToModel()" class="admin-auth-back">Back to Model</button>
         </div>
 
         <div class="admin-auth-footer"><span>© TAYP EE</span><span>ADMIN ACCESS</span></div>
@@ -266,14 +232,10 @@
     <section id="atab-settings" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
         <h3 class="text-xs font-extrabold uppercase text-[#181818]">Application Identity</h3>
-        <div class="grid grid-cols-2 gap-2">
+        <div>
           <div>
             <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">App Name</label>
             <input id="setting-app-name" type="text" class="w-full slds-input px-3 py-2 text-xs">
-          </div>
-          <div>
-            <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">App Version</label>
-            <input id="setting-app-version" type="text" class="w-full slds-input px-3 py-2 text-xs font-mono">
           </div>
         </div>
         <button onclick="AdminConsole.saveInfrastructureSettings()" class="px-3.5 py-2 rounded bg-[#0176D3] text-white text-xs font-bold">Save App Identity</button>
@@ -704,6 +666,6 @@
     </div>
   </div>
 
-  <script src="/admin/script.js?v=1.7.0"></script>
+  <script src="/admin/script.js?v=1.9.0"></script>
 </body>
 </html>

@@ -17,7 +17,6 @@ from backend.config import (
     APP_NAME, 
     SHOP_ID,
     SHOP_NAME,
-    SHOP_MODEL_CODE,
     update_env_file
 )
 from backend.database import load_json, save_json, log_activity, log_crash
@@ -355,7 +354,6 @@ def update_admin_settings(payload: AdminSettingsSchema, request: Request):
 class ShopRegistrySchema(BaseModel):
     shop_id: Optional[str] = None
     shop_name: Optional[str] = None
-    model_code: Optional[str] = None
     app_version: Optional[str] = None
     app_build: Optional[str] = None
     environment: Optional[str] = "production"
@@ -375,12 +373,6 @@ class AppIdentitySchema(BaseModel):
     app_name: str
     app_version: str
     app_build: Optional[str] = None
-
-
-class ShopAccessSchema(BaseModel):
-    shop_id: Optional[str] = None
-    model_code: str
-    app_version: str
 
 
 @router.post("/update-app-identity")
@@ -410,36 +402,17 @@ def update_app_identity(payload: AppIdentitySchema, request: Request):
     return {"status": "success", "message": "App identity saved.", "identity": identity}
 
 
-@router.post("/verify-shop-access")
-def verify_shop_access(payload: ShopAccessSchema, request: Request):
-    current = _require_admin(request)
-    shop_id = payload.shop_id.strip() if payload.shop_id else ""
-    model_code = payload.model_code.strip()
-    app_version = payload.app_version.strip()
-    if shop_id and shop_id != SHOP_ID:
-        raise HTTPException(status_code=403, detail="Shop ID does not match this deployed shop instance.")
-    if model_code != SHOP_MODEL_CODE:
-        raise HTTPException(status_code=403, detail="Model does not match this deployed shop instance.")
-    if app_version != APP_VERSION:
-        raise HTTPException(status_code=403, detail="App Version does not match this deployed shop instance.")
-    log_activity("SHOP_ACCESS_VERIFY", f"Verified shop access for {SHOP_ID}", user=current.get("username"))
-    return {
-        "status": "success",
-        "shop_id": SHOP_ID,
-        "app_version": APP_VERSION,
-        "model_code": SHOP_MODEL_CODE
-    }
-
-
 @router.get("/shop-registry")
 def get_shop_registry(request: Request):
     _require_admin(request)
     saved = cloud_fetch_setting("shop_registry")
-    entries = saved if isinstance(saved, list) else []
+    entries = [
+        {key: value for key, value in entry.items() if key != "model_code"}
+        for entry in saved if isinstance(entry, dict)
+    ] if isinstance(saved, list) else []
     current = {
         "shop_id": SHOP_ID,
         "shop_name": SHOP_NAME,
-        "model_code": SHOP_MODEL_CODE,
         "app_name": APP_NAME,
         "app_version": APP_VERSION,
         "app_build": APP_BUILD,
@@ -452,8 +425,8 @@ def get_shop_registry(request: Request):
         entries = [current] + entries
     else:
         entries = [
-            current if str(e.get("shop_id")) == SHOP_ID else e
-            for e in entries if isinstance(e, dict)
+            current if str(entry.get("shop_id")) == SHOP_ID else entry
+            for entry in entries
         ]
     return {"current": current, "shops": entries}
 
@@ -465,7 +438,6 @@ def update_shop_registry(payload: ShopRegistrySchema, request: Request):
     entry = {
         "shop_id": shop_id,
         "shop_name": (payload.shop_name or SHOP_NAME).strip(),
-        "model_code": (payload.model_code or SHOP_MODEL_CODE).strip(),
         "app_name": APP_NAME,
         "app_version": (payload.app_version or APP_VERSION).strip(),
         "app_build": (payload.app_build or APP_BUILD).strip(),
@@ -476,7 +448,10 @@ def update_shop_registry(payload: ShopRegistrySchema, request: Request):
         "updated_at": datetime.now().isoformat()
     }
     saved = cloud_fetch_setting("shop_registry")
-    entries = [e for e in saved if isinstance(e, dict)] if isinstance(saved, list) else []
+    entries = [
+        {key: value for key, value in entry.items() if key != "model_code"}
+        for entry in saved if isinstance(entry, dict)
+    ] if isinstance(saved, list) else []
     entries = [e for e in entries if str(e.get("shop_id")) != shop_id]
     entries.insert(0, entry)
     if cloud_save_setting("shop_registry", entries):

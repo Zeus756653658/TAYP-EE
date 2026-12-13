@@ -229,11 +229,6 @@ body {
   box-shadow: 0 5px 12px rgba(1, 86, 155, 0.16);
 }
 
-.admin-auth-submit:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-
 .admin-auth-account {
   display: flex;
   align-items: center;
@@ -259,34 +254,6 @@ body {
   margin-left: auto;
   color: #0872c5;
   font-weight: 700;
-}
-
-.admin-auth-stage-label {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 5px;
-  color: #7d8b9b;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-}
-
-.admin-auth-hint {
-  margin-top: 8px;
-  color: #7d8b9b;
-  font-size: 10px;
-}
-
-.admin-auth-back {
-  width: 100%;
-  margin-top: 2px;
-  color: #63758a;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.admin-auth-back:hover {
-  color: #0872c5;
 }
 
 .admin-auth-footer {
@@ -323,7 +290,7 @@ body {
   }
 
   .admin-auth-steps {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     margin-top: 18px;
   }
