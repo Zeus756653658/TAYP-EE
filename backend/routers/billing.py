@@ -1,13 +1,16 @@
+import math
 from fastapi import APIRouter, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime
 import io
 import urllib.parse
 import qrcode
 from backend.database import load_json, save_json, log_activity
+from backend.finance import transaction_lock
 
 router = APIRouter(prefix="/api/billing", tags=["Billing & Invoicing"])
+_billing_lock = transaction_lock
 
 class CartItemSchema(BaseModel):
     id: str
@@ -34,10 +37,66 @@ class CreateBillSchema(BaseModel):
     subtotal: float
     grand_total: float
     rounded_total: float
-    payment_mode: Literal["Cash", "UPI", "Card", "Wallet", "Khata", "Split"] = "Cash"
+    payment_mode: Literal["Cash", "UPI", "Card", "Split"] = "Cash"
     split_details: Optional[Dict[str, float]] = None
+    payment_confirmed: bool = False
+    whatsapp_opt_in: bool = False
     notes: Optional[str] = ""
     cashier: str = "Admin"
+
+class ConfirmPaymentSchema(BaseModel):
+    amount: Optional[float] = Field(default=None, gt=0)
+
+
+def _money(value: float) -> float:
+    if not math.isfinite(value):
+        raise HTTPException(status_code=400, detail="Payment amounts must be finite numbers.")
+    return round(value, 2)
+
+
+def _initial_payment_history(
+    payment_mode: str,
+    split_details: Optional[Dict[str, float]],
+    paid_amount: float,
+    payment_confirmed: bool,
+    recorded_at: str
+) -> List[Dict[str, Any]]:
+    entries = []
+    if payment_mode == "Split" and payment_confirmed:
+        for mode, amount in (split_details or {}).items():
+            if amount > 0:
+                entries.append({"mode": mode, "amount": amount, "recorded_at": recorded_at, "source": "sale"})
+    elif paid_amount > 0:
+        entries.append({
+            "mode": payment_mode,
+            "amount": paid_amount,
+            "recorded_at": recorded_at,
+            "source": "sale",
+        })
+    return entries
+
+
+def _queue_whatsapp_if_eligible(bill: Dict[str, Any], bills: List[Dict[str, Any]]) -> None:
+    if bill.get("status") != "Paid":
+        bill["whatsapp_status"] = "waiting_payment"
+    elif not bill.get("whatsapp_opt_in"):
+        bill["whatsapp_status"] = "skipped"
+        bill["whatsapp_error"] = "Customer has not opted in to WhatsApp invoices."
+    elif not (bill.get("customer") or {}).get("phone"):
+        bill["whatsapp_status"] = "skipped"
+        bill["whatsapp_error"] = "Customer phone number is missing."
+    else:
+        try:
+            from backend.whatsapp import enqueue_invoice_dispatch
+            result = enqueue_invoice_dispatch(bill)
+            bill["whatsapp_status"] = result.get("status", "queued")
+            bill.pop("whatsapp_error", None)
+        except Exception as exc:
+            bill["whatsapp_status"] = "failed"
+            bill["whatsapp_error"] = str(exc)[:300]
+            log_activity("WHATSAPP_ENQUEUE_FAILED", f"Invoice {bill.get('invoice_number')}: {str(exc)[:200]}")
+    save_json("bills", bills)
+
 
 @router.get("/next-invoice")
 def get_next_invoice_number():
@@ -86,91 +145,172 @@ def generate_upi_qr(amount: float = Query(..., gt=0), invoice: str = "INV-0000")
 def create_bill(bill_req: CreateBillSchema):
     if not bill_req.items:
         raise HTTPException(status_code=400, detail="Cart cannot be empty")
+    if bill_req.rounded_total < 0:
+        raise HTTPException(status_code=400, detail="Invoice total cannot be negative.")
 
-    shop = load_json("shop_settings", {"invoice_prefix": "INV", "next_invoice_number": 1001})
-    prefix = shop.get("invoice_prefix", "INV")
-    next_num = shop.get("next_invoice_number", 1001)
-    invoice_number = f"{prefix}-{next_num}"
-    
-    # Update shop next invoice counter
-    shop["next_invoice_number"] = next_num + 1
-    save_json("shop_settings", shop)
+    with _billing_lock:
+        total = _money(bill_req.rounded_total)
+        original_customers = load_json("customers", [])
+        customers = [dict(customer) for customer in original_customers]
+        customer = None
+        phone = str((bill_req.customer or {}).get("phone") or "").strip()
+        if phone:
+            customer = next((entry for entry in customers if entry.get("phone") == phone), None)
 
-    now = datetime.now()
-    bill_data = bill_req.model_dump()
-    bill_data["invoice_number"] = invoice_number
-    bill_data["created_at"] = now.isoformat()
-    bill_data["created_at_display"] = now.strftime("%d %b %Y, %I:%M %p")
-    bill_data["status"] = "Paid"
+        split = None
+        if bill_req.payment_mode == "Split":
+            split = {}
+            for mode, value in (bill_req.split_details or {}).items():
+                if mode not in ("Cash", "UPI", "Card"):
+                    raise HTTPException(status_code=400, detail=f"Unsupported split payment mode: {mode}")
+                amount = _money(value)
+                if amount < 0:
+                    raise HTTPException(status_code=400, detail="Split payment amounts cannot be negative.")
+                split[mode] = amount
+            if _money(sum(split.values())) != total:
+                raise HTTPException(status_code=400, detail="Split payment amounts must equal the invoice total.")
+            if not bill_req.payment_confirmed:
+                raise HTTPException(status_code=400, detail="Confirm the received split payments before saving the invoice.")
 
-    # 1. Save Bill
-    bills = load_json("bills", [])
-    bills.insert(0, bill_data)
-    save_json("bills", bills)
+        paid_amount = total if bill_req.payment_confirmed else 0.0
 
-    # 2. Update Inventory Stock for products
-    stock = load_json("stock", [])
-    stock_modified = False
-    for item in bill_req.items:
-        if item.type == "product":
-            for s in stock:
-                if s["product_id"] == item.id:
-                    s["current_stock"] = max(0, s.get("current_stock", 0) - item.quantity)
-                    stock_modified = True
-    if stock_modified:
-        save_json("stock", stock)
+        outstanding_amount = _money(total - paid_amount)
+        if outstanding_amount == 0:
+            paid_amount = total
+            outstanding_amount = 0.0
+            payment_status = "Paid"
+        elif paid_amount > 0:
+            payment_status = "PartiallyPaid"
+        else:
+            payment_status = "Pending"
 
-    # 3. Update Customer CRM metrics, points & wallet/khata
-    if bill_req.customer and bill_req.customer.get("phone"):
-        phone = bill_req.customer.get("phone")
-        customers = load_json("customers", [])
-        cust_match = None
-        for c in customers:
-            if c.get("phone") == phone:
-                cust_match = c
-                break
-                
-        # If customer doesn't exist, create profile automatically
-        if not cust_match:
-            cust_match = {
+        shop = load_json("shop_settings", {"invoice_prefix": "INV", "next_invoice_number": 1001})
+        original_shop = dict(shop)
+        prefix = shop.get("invoice_prefix", "INV")
+        next_num = int(shop.get("next_invoice_number", 1001))
+        invoice_number = f"{prefix}-{next_num}"
+        shop["next_invoice_number"] = next_num + 1
+
+        now = datetime.now()
+        bill_data = bill_req.model_dump()
+        bill_data["split_details"] = split if split is not None else bill_req.split_details
+        bill_data["invoice_number"] = invoice_number
+        bill_data["created_at"] = now.isoformat()
+        bill_data["created_at_display"] = now.strftime("%d %b %Y, %I:%M %p")
+        bill_data["status"] = payment_status
+        bill_data["amount_paid"] = paid_amount
+        bill_data["outstanding_amount"] = outstanding_amount
+        bill_data["payment_confirmed"] = bill_req.payment_confirmed
+        bill_data["payment_confirmed_at"] = now.isoformat() if paid_amount > 0 else None
+        bill_data["payment_history"] = _initial_payment_history(
+            bill_req.payment_mode,
+            split,
+            paid_amount,
+            bill_req.payment_confirmed,
+            now.isoformat(),
+        )
+        bill_data["whatsapp_status"] = "waiting_payment" if payment_status != "Paid" else "not_queued"
+
+        if customer is not None:
+            customer["total_visits"] = customer.get("total_visits", 0) + 1
+            customer["total_spend"] = _money(customer.get("total_spend", 0.0) + total)
+            customer["loyalty_points"] = customer.get("loyalty_points", 0) + int(total // 100)
+            customer["whatsapp_opt_in"] = bool(bill_req.whatsapp_opt_in)
+            customers[customers.index(next(entry for entry in customers if entry.get("phone") == phone))] = customer
+        elif phone:
+            customer = {
                 "id": f"CUST-{len(customers) + 1:03d}",
-                "name": bill_req.customer.get("name", "Guest"),
+                "name": (bill_req.customer or {}).get("name", "Guest"),
                 "phone": phone,
-                "loyalty_points": 0,
-                "wallet_balance": 0.0,
-                "khata_balance": 0.0,
-                "total_visits": 0,
-                "total_spend": 0.0,
+                "email": (bill_req.customer or {}).get("email", ""),
+                "address": (bill_req.customer or {}).get("address", ""),
+                "notes": (bill_req.customer or {}).get("notes", ""),
+                "whatsapp_opt_in": bool(bill_req.whatsapp_opt_in),
+                "loyalty_points": int(total // 100),
+                "total_visits": 1,
+                "total_spend": total,
                 "membership_tier": "Regular"
             }
-            customers.append(cust_match)
+            customers.append(customer)
+            bill_data["customer"] = customer
 
-        # Increment stats
-        cust_match["total_visits"] = cust_match.get("total_visits", 0) + 1
-        cust_match["total_spend"] = round(cust_match.get("total_spend", 0.0) + bill_req.rounded_total, 2)
-        # 1 loyalty point per 100 spent
-        points_earned = int(bill_req.rounded_total // 100)
-        cust_match["loyalty_points"] = cust_match.get("loyalty_points", 0) + points_earned
+        bills = load_json("bills", [])
+        bills.insert(0, bill_data)
+        if not save_json("shop_settings", shop):
+            raise HTTPException(status_code=500, detail="Could not reserve the next invoice number.")
+        if customer is not None and not save_json("customers", customers):
+            save_json("shop_settings", original_shop)
+            raise HTTPException(status_code=500, detail="Could not update customer payment data.")
+        if not save_json("bills", bills):
+            if customer is not None:
+                save_json("customers", original_customers)
+            save_json("shop_settings", original_shop)
+            raise HTTPException(status_code=500, detail="Could not save invoice.")
 
-        # If payment mode is Wallet
-        if bill_req.payment_mode == "Wallet":
-            cust_match["wallet_balance"] = round(max(0.0, cust_match.get("wallet_balance", 0.0) - bill_req.rounded_total), 2)
-        # If payment mode is Khata (Credit)
-        elif bill_req.payment_mode == "Khata":
-            cust_match["khata_balance"] = round(cust_match.get("khata_balance", 0.0) + bill_req.rounded_total, 2)
+        stock = load_json("stock", [])
+        stock_modified = False
+        for item in bill_req.items:
+            if item.type == "product":
+                for stock_item in stock:
+                    if stock_item["product_id"] == item.id:
+                        stock_item["current_stock"] = max(0, stock_item.get("current_stock", 0) - item.quantity)
+                        stock_modified = True
+        if stock_modified:
+            save_json("stock", stock)
 
-        save_json("customers", customers)
+        log_activity(
+            "BILL_GENERATED",
+            f"Invoice {invoice_number} created for ₹{total} ({bill_req.payment_mode}, {payment_status}) by {bill_req.cashier}"
+        )
+        if payment_status == "Paid":
+            _queue_whatsapp_if_eligible(bill_data, bills)
 
-    log_activity(
-        "BILL_GENERATED", 
-        f"Invoice {invoice_number} created for ₹{bill_req.rounded_total} ({bill_req.payment_mode}) by {bill_req.cashier}"
-    )
+        return {
+            "status": "success",
+            "invoice_number": invoice_number,
+            "bill": bill_data
+        }
 
-    return {
-        "status": "success",
-        "invoice_number": invoice_number,
-        "bill": bill_data
-    }
+
+@router.post("/bills/{invoice_number}/confirm-payment")
+def confirm_bill_payment(invoice_number: str, payment: ConfirmPaymentSchema):
+    with _billing_lock:
+        bills = load_json("bills", [])
+        bill = next((entry for entry in bills if entry.get("invoice_number") == invoice_number), None)
+        if bill is None:
+            raise HTTPException(status_code=404, detail="Invoice not found.")
+        if bill.get("status") == "Paid":
+            return {"status": "success", "bill": bill, "already_paid": True}
+        if bill.get("payment_mode") not in ("Cash", "UPI", "Card", "Split"):
+            raise HTTPException(status_code=400, detail="This legacy payment method cannot be confirmed. Create a new invoice using a supported payment method.")
+
+        outstanding = _money(float(bill.get("outstanding_amount", bill.get("rounded_total", 0)) or 0))
+        amount = outstanding if payment.amount is None else _money(payment.amount)
+        if amount <= 0 or amount > outstanding:
+            raise HTTPException(status_code=400, detail="Confirmed payment must be greater than zero and no more than the outstanding amount.")
+
+        bill["amount_paid"] = _money(float(bill.get("amount_paid", 0) or 0) + amount)
+        bill["outstanding_amount"] = _money(max(0, outstanding - amount))
+        bill["status"] = "Paid" if bill["outstanding_amount"] == 0 else "PartiallyPaid"
+        confirmed_at = datetime.now().isoformat()
+        bill["payment_confirmed"] = True
+        bill["payment_confirmed_at"] = confirmed_at
+        history = bill.get("payment_history")
+        if not isinstance(history, list):
+            history = []
+            bill["payment_history"] = history
+        history.append({
+            "mode": bill.get("payment_mode", "Cash"),
+            "amount": amount,
+            "recorded_at": confirmed_at,
+            "source": "payment_confirmation",
+        })
+        if not save_json("bills", bills):
+            raise HTTPException(status_code=500, detail="Could not save payment confirmation.")
+        log_activity("PAYMENT_CONFIRMED", f"Invoice {invoice_number}: received ₹{amount}; outstanding ₹{bill['outstanding_amount']}.")
+        if bill["status"] == "Paid":
+            _queue_whatsapp_if_eligible(bill, bills)
+        return {"status": "success", "bill": bill}
 
 @router.get("/bills")
 def list_bills(limit: int = 50, date_filter: Optional[str] = None):

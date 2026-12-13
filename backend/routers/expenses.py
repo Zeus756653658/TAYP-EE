@@ -81,27 +81,38 @@ def get_eod_closing(target_date: Optional[str] = None):
     cash_collected = 0.0
     upi_collected = 0.0
     card_collected = 0.0
-    wallet_collected = 0.0
-    khata_collected = 0.0
-
     for b in today_bills:
-        mode = b.get("payment_mode", "Cash")
-        amt = b.get("rounded_total", 0.0)
-        if mode == "Cash":
-            cash_collected += amt
-        elif mode == "UPI":
-            upi_collected += amt
-        elif mode == "Card":
-            card_collected += amt
-        elif mode == "Wallet":
-            wallet_collected += amt
-        elif mode == "Khata":
-            khata_collected += amt
-        elif mode == "Split":
-            split = b.get("split_details", {})
-            cash_collected += split.get("Cash", 0.0)
-            upi_collected += split.get("UPI", 0.0)
-            card_collected += split.get("Card", 0.0)
+        history = b.get("payment_history")
+        if isinstance(history, list) and history:
+            payments = [
+                payment for payment in history
+                if str(payment.get("recorded_at", "")).startswith(target_date)
+            ]
+        elif b.get("status", "Paid") == "Paid":
+            mode = b.get("payment_mode", "Cash")
+            if mode == "Split":
+                split = b.get("split_details", {}) or {}
+                payments = [
+                    {"mode": method, "amount": amount, "source": "legacy"}
+                    for method, amount in split.items()
+                    if method in ("Cash", "UPI", "Card") and float(amount or 0) > 0
+                ]
+            elif mode in ("Cash", "UPI", "Card"):
+                payments = [{"mode": mode, "amount": b.get("rounded_total", 0.0), "source": "legacy"}]
+            else:
+                payments = []
+        else:
+            payments = []
+
+        for payment in payments:
+            mode = payment.get("mode")
+            amount = float(payment.get("amount", 0.0) or 0.0)
+            if mode == "Cash":
+                cash_collected += amount
+            elif mode == "UPI":
+                upi_collected += amount
+            elif mode == "Card":
+                card_collected += amount
 
     total_expenses_amount = sum(e.get("amount", 0.0) for e in today_expenses)
     cash_expenses = sum(e.get("amount", 0.0) for e in today_expenses if e.get("payment_mode") == "Cash")
@@ -120,8 +131,6 @@ def get_eod_closing(target_date: Optional[str] = None):
             "cash_expenses": round(cash_expenses, 2),
             "net_cash_in_drawer": round(net_cash_in_drawer, 2),
             "upi_collected": round(upi_collected, 2),
-            "card_collected": round(card_collected, 2),
-            "wallet_collected": round(wallet_collected, 2),
-            "khata_collected": round(khata_collected, 2)
+            "card_collected": round(card_collected, 2)
         }
     }

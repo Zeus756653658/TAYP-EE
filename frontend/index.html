@@ -548,8 +548,6 @@
           <div id="pos-customer-insights" class="hidden pt-1.5 border-t border-[#DDDBDA] flex items-center justify-between text-xs">
             <div class="flex items-center gap-3 font-mono">
               <span class="text-[#DD7A00]">Points: <strong id="pos-insight-points">0</strong></span>
-              <span class="text-[#2E844A]">Wallet: <strong id="pos-insight-wallet">₹0.00</strong></span>
-              <span class="text-[#EA001E]">Khata: <strong id="pos-insight-khata">₹0.00</strong></span>
             </div>
             <div id="pos-insight-tier" class="px-2 py-0.5 rounded-full font-bold text-[10px] bg-[#EBF7FE] text-[#0176D3] border border-[#C5E8FC]">
               Regular
@@ -941,7 +939,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-[#181818] leading-tight">Customer Accounts & Cloud CRM</h2>
-            <p class="text-xs text-[#706E6B]">Accounts directory, client loyalty points, prepaid wallets & khata ledgers</p>
+            <p class="text-xs text-[#706E6B]">Customer directory, contact details, loyalty points and membership tiers</p>
           </div>
         </div>
         <button onclick="App.openAddCustomerModal()" class="px-3.5 py-1.5 rounded bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all">
@@ -949,8 +947,8 @@
         </button>
       </div>
 
-      <!-- Account Metric Banner (4 SLDS Summary Tiles) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- Account Metric Banner -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="bg-white border border-[#DDDBDA] rounded p-3.5 shadow-sm">
           <div class="text-[10px] font-bold uppercase text-[#706E6B]">Total Registered Accounts</div>
           <div id="cust-stat-total" class="text-xl font-black font-mono text-[#0176D3] mt-0.5">0</div>
@@ -960,16 +958,6 @@
           <div class="text-[10px] font-bold uppercase text-[#706E6B]">Loyalty Points Pool</div>
           <div id="cust-stat-points" class="text-xl font-black font-mono text-[#DD7A00] mt-0.5">0 pts</div>
           <div class="text-[10px] text-[#706E6B] mt-0.5">Rewards in Circulation</div>
-        </div>
-        <div class="bg-white border border-[#DDDBDA] rounded p-3.5 shadow-sm">
-          <div class="text-[10px] font-bold uppercase text-[#706E6B]">Prepaid Wallet Balances</div>
-          <div id="cust-stat-wallet" class="text-xl font-black font-mono text-[#2E844A] mt-0.5">₹0.00</div>
-          <div class="text-[10px] text-[#706E6B] mt-0.5">Customer Advance Funds</div>
-        </div>
-        <div class="bg-white border border-[#DDDBDA] rounded p-3.5 shadow-sm">
-          <div class="text-[10px] font-bold uppercase text-[#706E6B]">Outstanding Khata Dues</div>
-          <div id="cust-stat-khata" class="text-xl font-black font-mono text-[#EA001E] mt-0.5">₹0.00</div>
-          <div class="text-[10px] text-[#706E6B] mt-0.5">Pending Credit Receivables</div>
         </div>
       </div>
 
@@ -999,8 +987,6 @@
                 <th class="py-2.5 px-4">Phone</th>
                 <th class="py-2.5 px-4">Tier</th>
                 <th class="py-2.5 px-4">Loyalty Points</th>
-                <th class="py-2.5 px-4">Wallet Balance</th>
-                <th class="py-2.5 px-4">Pending Khata</th>
                 <th class="py-2.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -1876,7 +1862,7 @@
             </div>
 
             <!-- 3. CRM & Customer Accounts -->
-            <div onclick="App.launchApp('customers')" class="app-launcher-item bg-white border border-[#DDDBDA] hover:border-[#0176D3] hover:shadow-md rounded-lg p-3.5 cursor-pointer transition-all flex items-start gap-3 group slds-card-hover" data-title="Customer Accounts CRM Clients Loyalty Wallet Khata Credit">
+            <div onclick="App.launchApp('customers')" class="app-launcher-item bg-white border border-[#DDDBDA] hover:border-[#0176D3] hover:shadow-md rounded-lg p-3.5 cursor-pointer transition-all flex items-start gap-3 group slds-card-hover" data-title="Customer Accounts CRM Clients Loyalty">
               <div class="w-10 h-10 rounded-lg bg-[#0176D3] text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
                 <i data-lucide="users" class="w-5 h-5"></i>
               </div>
@@ -1884,7 +1870,7 @@
                 <div class="flex items-center justify-between">
                   <h5 class="font-bold text-xs text-[#181818] group-hover:text-[#0176D3] transition-colors truncate">Customer Accounts & CRM</h5>
                 </div>
-                <p class="text-[11px] text-[#706E6B] mt-1 line-clamp-2">Client loyalty points pool, advance prepaid wallets, khata credit ledger & account history.</p>
+                <p class="text-[11px] text-[#706E6B] mt-1 line-clamp-2">Customer accounts, contact information, loyalty points and membership tiers.</p>
               </div>
             </div>
 
@@ -2081,13 +2067,9 @@
           <i data-lucide="credit-card" class="w-4 h-4"></i>
           <span>Card</span>
         </button>
-        <button id="pay-mode-btn-Wallet" onclick="POS.selectPaymentMode('Wallet')">
-          <i data-lucide="wallet" class="w-4 h-4"></i>
-          <span>Wallet</span>
-        </button>
-        <button id="pay-mode-btn-Khata" onclick="POS.selectPaymentMode('Khata')">
-          <i data-lucide="book" class="w-4 h-4"></i>
-          <span>Khata</span>
+        <button id="pay-mode-btn-Split" onclick="POS.selectPaymentMode('Split')">
+          <i data-lucide="layers-2" class="w-4 h-4"></i>
+          <span>Split</span>
         </button>
       </div>
 
@@ -2095,10 +2077,30 @@
       <div id="checkout-upi-box" class="hidden text-center p-3 rounded bg-[#F8F9FA] border border-[#DDDBDA]">
         <img id="checkout-upi-qr-img" src="" alt="Dynamic UPI QR" class="w-40 h-40 mx-auto rounded border border-[#DDDBDA]">
         <div class="text-xs font-bold text-[#181818] mt-2">Scan & Pay with Any UPI App</div>
-        <div class="text-[11px] text-[#706E6B]">Google Pay • PhonePe • Paytm • BHIM</div>
+        <div class="text-[11px] text-[#706E6B]">Google Pay • PhonePe • Paytm • BHIM. Cashier must verify receipt.</div>
       </div>
 
-      <button onclick="POS.finalizeBill()" class="w-full py-2.5 rounded bg-[#2E844A] hover:bg-[#226438] text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5">
+      <div id="checkout-payment-confirm-box" class="hidden p-2.5 rounded bg-[#FFF7E8] border border-[#FFD599]">
+        <label class="flex items-start gap-2 text-[11px] text-[#3E3E3C]">
+          <input id="checkout-payment-confirmed" type="checkbox" onchange="POS.updatePaymentActionLabel()" class="mt-0.5">
+          <span>I have verified that the UPI/Card or split payment was received.</span>
+        </label>
+      </div>
+
+      <div id="checkout-split-box" class="hidden grid grid-cols-3 gap-2">
+        <label class="text-[10px] font-semibold text-[#706E6B]">Cash<input id="split-cash" type="number" min="0" step="0.01" value="0" class="w-full slds-input px-2 py-1.5 mt-1 text-xs"></label>
+        <label class="text-[10px] font-semibold text-[#706E6B]">UPI<input id="split-upi" type="number" min="0" step="0.01" value="0" class="w-full slds-input px-2 py-1.5 mt-1 text-xs"></label>
+        <label class="text-[10px] font-semibold text-[#706E6B]">Card<input id="split-card" type="number" min="0" step="0.01" value="0" class="w-full slds-input px-2 py-1.5 mt-1 text-xs"></label>
+      </div>
+
+      <div class="p-2.5 rounded bg-[#F8F9FA] border border-[#DDDBDA]">
+        <label class="flex items-start gap-2 text-[11px] text-[#3E3E3C]">
+          <input id="checkout-whatsapp-optin" type="checkbox" class="mt-0.5">
+          <span>I agree to receive this paid invoice on WhatsApp at the customer phone number above.</span>
+        </label>
+      </div>
+
+      <button id="checkout-finalize-btn" onclick="POS.finalizeBill()" class="w-full py-2.5 rounded bg-[#2E844A] hover:bg-[#226438] text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5">
         <i data-lucide="check" class="w-4 h-4"></i>
         <span>Finalize Transaction & Print</span>
       </button>
@@ -2113,13 +2115,18 @@
       </div>
 
       <div>
-        <h3 class="font-bold text-base text-[#181818]">Transaction Finalized</h3>
+        <h3 id="success-modal-title" class="font-bold text-base text-[#181818]">Transaction Finalized</h3>
         <div id="success-modal-invoice-no" class="font-mono text-xs font-bold text-[#0176D3] mt-0.5">INV-1001</div>
         <div id="success-modal-amount" class="text-xl font-black font-mono text-[#2E844A] mt-0.5">₹450.00</div>
         <div class="text-xs text-[#706E6B] mt-0.5">Payment Method: <span id="success-modal-mode" class="font-semibold text-[#181818]">UPI</span></div>
+        <div id="success-modal-payment-status" class="text-xs font-bold mt-1"></div>
+        <div id="success-modal-whatsapp-status" class="text-[11px] text-[#706E6B] mt-0.5"></div>
       </div>
 
       <div class="space-y-1.5 pt-2">
+        <button id="success-modal-confirm-payment" onclick="POS.confirmCurrentPayment()" class="hidden w-full py-2 rounded bg-[#FE9339] hover:bg-[#DD7A00] text-white font-bold text-xs shadow-sm transition-all">
+          Confirm Payment Received
+        </button>
         <button onclick="POS.printCurrentReceipt()" class="w-full py-2 rounded bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all">
           <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Thermal Receipt (80mm)
         </button>
@@ -2234,47 +2241,6 @@
       </div>
       <button id="customer-modal-submit-btn" onclick="App.submitAddCustomer()" class="w-full py-2 rounded bg-[#0176D3] hover:bg-[#014486] text-white font-bold text-xs mt-2 shadow-sm">
         Save Account
-      </button>
-    </div>
-  </div>
-
-  <!-- WALLET RECHARGE MODAL -->
-  <div id="wallet-recharge-modal" class="hidden fixed inset-0 bg-[#000000]/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div class="bg-white w-full max-w-xs rounded border border-[#DDDBDA] shadow-2xl p-5 space-y-2.5">
-      <div class="flex items-center justify-between pb-2 border-b border-[#DDDBDA]">
-        <h3 class="font-bold text-xs uppercase text-[#181818]">Recharge Customer Wallet</h3>
-        <button onclick="document.getElementById('wallet-recharge-modal').classList.add('hidden')" class="text-[#706E6B] hover:text-[#181818]">✕</button>
-      </div>
-      <div class="text-xs text-[#706E6B]">
-        Account: <strong id="recharge-cust-name" class="text-[#181818]"></strong>
-      </div>
-      <div>
-        <label class="text-[10px] font-bold uppercase text-[#706E6B]">Recharge Amount (₹)</label>
-        <input id="recharge-amount" type="number" class="w-full slds-input px-2.5 py-1 text-sm mt-0.5 font-mono font-bold" placeholder="500">
-      </div>
-      <button onclick="App.submitWalletRecharge()" class="w-full py-1.5 rounded bg-[#2E844A] hover:bg-[#226438] text-white font-bold text-xs shadow-sm">
-        Top-up Wallet
-      </button>
-    </div>
-  </div>
-
-  <!-- KHATA SETTLE MODAL -->
-  <div id="khata-modal" class="hidden fixed inset-0 bg-[#000000]/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div class="bg-white w-full max-w-xs rounded border border-[#DDDBDA] shadow-2xl p-5 space-y-2.5">
-      <div class="flex items-center justify-between pb-2 border-b border-[#DDDBDA]">
-        <h3 class="font-bold text-xs uppercase text-[#181818]">Settle Khata (Credit)</h3>
-        <button onclick="document.getElementById('khata-modal').classList.add('hidden')" class="text-[#706E6B] hover:text-[#181818]">✕</button>
-      </div>
-      <div class="text-xs text-[#706E6B]">
-        Account: <strong id="khata-cust-name" class="text-[#181818]"></strong><br>
-        Pending Dues: <strong id="khata-pending-amt" class="text-[#EA001E] font-mono"></strong>
-      </div>
-      <div>
-        <label class="text-[10px] font-bold uppercase text-[#706E6B]">Payment Received (₹)</label>
-        <input id="khata-pay-amount" type="number" class="w-full slds-input px-2.5 py-1 text-sm mt-0.5 font-mono font-bold" placeholder="200">
-      </div>
-      <button onclick="App.submitKhata()" class="w-full py-1.5 rounded bg-[#EA001E] hover:bg-[#BA0517] text-white font-bold text-xs shadow-sm">
-        Record Payment
       </button>
     </div>
   </div>

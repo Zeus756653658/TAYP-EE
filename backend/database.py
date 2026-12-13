@@ -13,6 +13,7 @@ from backend.cloud_db import (
     cloud_save_setting,
     export_cloud_backup_zip,
     get_cloud_config,
+    cloud_delete_record,
     _http_session,
     _cloud_headers
 )
@@ -143,6 +144,126 @@ def save_json(filename: str, data: Any, skip_cloud: bool = False) -> bool:
         _sync_to_cloud_async(table_name, data)
 
     return True
+
+
+def purge_removed_wallet_khata_data() -> None:
+    customers = load_json("customers", [])
+    bills = load_json("bills", [])
+    activity_log = load_json("activity_log", [])
+    deleted_invoice_numbers = []
+    legacy_invoice_numbers = set()
+    customers_changed = False
+    bills_changed = False
+    activity_changed = False
+
+    for customer in customers:
+        if not isinstance(customer, dict):
+            continue
+        for field in ("wallet_balance", "khata_balance", "khata_payment_history"):
+            if field in customer:
+                del customer[field]
+                customers_changed = True
+
+    retained_bills = []
+    for bill in bills:
+        if not isinstance(bill, dict):
+            retained_bills.append(bill)
+            continue
+
+        split_details = bill.get("split_details")
+        try:
+            khata_amount = float((split_details or {}).get("Khata", 0) or 0)
+        except (AttributeError, TypeError, ValueError):
+            khata_amount = 0.0
+        try:
+            outstanding = float(bill.get("outstanding_amount", 0) or 0)
+        except (TypeError, ValueError):
+            outstanding = 0.0
+        has_khata = bill.get("payment_mode") == "Khata" or khata_amount > 0
+        if has_khata and (bill.get("status") != "Paid" or outstanding > 0):
+            invoice_number = bill.get("invoice_number")
+            if invoice_number:
+                deleted_invoice_numbers.append(invoice_number)
+                legacy_invoice_numbers.add(str(invoice_number))
+            bills_changed = True
+            continue
+
+        uses_removed_method = bill.get("payment_mode") in ("Wallet", "Khata") or (
+            bill.get("payment_mode") == "Split"
+            and isinstance(split_details, dict)
+            and ("Wallet" in split_details or "Khata" in split_details)
+        )
+        if uses_removed_method:
+            bill["payment_mode"] = "Legacy"
+            bills_changed = True
+            if bill.get("invoice_number"):
+                legacy_invoice_numbers.add(str(bill["invoice_number"]))
+
+        if isinstance(split_details, dict):
+            for mode in ("Wallet", "Khata"):
+                if mode in split_details:
+                    del split_details[mode]
+                    bills_changed = True
+
+        customer = bill.get("customer")
+        if isinstance(customer, dict):
+            for field in ("wallet_balance", "khata_balance", "khata_payment_history"):
+                if field in customer:
+                    del customer[field]
+                    bills_changed = True
+
+        history = bill.get("payment_history")
+        if isinstance(history, list):
+            cleaned_history = [
+                payment for payment in history
+                if not isinstance(payment, dict)
+                or (
+                    payment.get("mode") not in ("Wallet", "Khata")
+                    and payment.get("source") != "khata_settlement"
+                )
+            ]
+            if len(cleaned_history) != len(history):
+                bill["payment_history"] = cleaned_history
+                bills_changed = True
+
+        if "khata_settled_at" in bill:
+            del bill["khata_settled_at"]
+            bills_changed = True
+        retained_bills.append(bill)
+
+    cloud = get_cloud_config()
+    if cloud.get("is_connected") and cloud.get("tables_created"):
+        for invoice_number in deleted_invoice_numbers:
+            if invoice_number and not cloud_delete_record("bills", "invoice_number", invoice_number):
+                raise RuntimeError(f"Could not delete legacy unpaid invoice {invoice_number} from Supabase.")
+
+    if customers_changed and not save_json("customers", customers):
+        raise RuntimeError("Could not save customer records after removing legacy balance fields.")
+    if bills_changed and not save_json("bills", retained_bills):
+        raise RuntimeError("Could not save invoices after removing legacy balance and payment-history data.")
+
+    if isinstance(activity_log, list):
+        retained_activity = [
+            entry for entry in activity_log
+            if not isinstance(entry, dict)
+            or (
+                entry.get("action") not in ("WALLET_RECHARGE", "KHATA_SETTLEMENT")
+                and not (
+                    entry.get("action") == "BILL_GENERATED"
+                    and any(token in str(entry.get("details", "")) for token in ("(Wallet,", "(Khata,"))
+                )
+                and not any(
+                    invoice_number in str(entry.get("details", ""))
+                    for invoice_number in legacy_invoice_numbers
+                )
+            )
+        ]
+        if len(retained_activity) != len(activity_log):
+            activity_log = retained_activity
+            activity_changed = True
+    if activity_changed and not save_json("activity_log", activity_log):
+        raise RuntimeError("Could not remove legacy Wallet/Khata activity records.")
+
 
 def log_activity(action: str, details: str, user: str = "Admin") -> None:
     logs = load_json("activity_log", [])

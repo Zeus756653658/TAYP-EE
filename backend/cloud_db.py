@@ -193,6 +193,230 @@ def cloud_delete_record(table: str, id_col: str, id_val: Any) -> bool:
         print(f"[Cloud Error] Failed to delete from {table}: {e}")
         return False
 
+
+def cloud_whatsapp_table_ready() -> bool:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return False
+    try:
+        headers = _cloud_headers(conf["supabase_key"])
+        queue_res = _http_session.get(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_dispatch_jobs",
+            headers=headers,
+            params={"select": "id", "limit": "1"},
+            timeout=6
+        )
+        credentials_res = _http_session.get(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_credentials",
+            headers=headers,
+            params={"select": "credential_id", "limit": "1"},
+            timeout=6
+        )
+        return queue_res.status_code == 200 and credentials_res.status_code == 200
+    except Exception as e:
+        print(f"[Cloud Error] WhatsApp queue check failed: {e}")
+        return False
+
+
+def cloud_fetch_whatsapp_secrets() -> Optional[Dict[str, Any]]:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return None
+    try:
+        res = _http_session.get(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_credentials",
+            headers=_cloud_headers(conf["supabase_key"]),
+            params={
+                "credential_id": "eq.primary",
+                "select": "access_token,app_secret,verify_token",
+                "limit": "1",
+            },
+            timeout=6
+        )
+        rows = res.json() if res.status_code == 200 else []
+        return rows[0] if isinstance(rows, list) and rows else None
+    except Exception:
+        print("[Cloud Error] WhatsApp credential lookup failed.")
+        return None
+
+
+def cloud_save_whatsapp_secrets(secrets: Dict[str, Any]) -> bool:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return False
+    try:
+        headers = _cloud_headers(conf["supabase_key"])
+        headers["Prefer"] = "resolution=merge-duplicates,return=representation"
+        res = _http_session.post(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_credentials",
+            headers=headers,
+            params={"on_conflict": "credential_id"},
+            json={
+                "credential_id": "primary",
+                "access_token": secrets.get("access_token") or None,
+                "app_secret": secrets.get("app_secret") or None,
+                "verify_token": secrets.get("verify_token") or None,
+                "updated_at": datetime.now().isoformat(),
+            },
+            timeout=8
+        )
+        return res.status_code in (200, 201)
+    except Exception:
+        print("[Cloud Error] WhatsApp credential update failed.")
+        return False
+
+
+def cloud_enqueue_whatsapp_job(job: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return None
+    try:
+        url = f"{conf['supabase_url']}/rest/v1/whatsapp_dispatch_jobs"
+        headers = _cloud_headers(conf["supabase_key"])
+        headers["Prefer"] = "resolution=ignore-duplicates,return=representation"
+        res = _http_session.post(
+            url,
+            headers=headers,
+            params={"on_conflict": "idempotency_key"},
+            json=job,
+            timeout=8
+        )
+        if res.status_code not in (200, 201):
+            return None
+        rows = res.json()
+        if isinstance(rows, list) and rows:
+            return rows[0]
+        existing = _http_session.get(
+            url,
+            headers=_cloud_headers(conf["supabase_key"]),
+            params={"idempotency_key": f"eq.{job['idempotency_key']}", "select": "*", "limit": "1"},
+            timeout=6
+        )
+        existing_rows = existing.json() if existing.status_code == 200 else []
+        return existing_rows[0] if isinstance(existing_rows, list) and existing_rows else None
+    except Exception as e:
+        print(f"[Cloud Error] WhatsApp enqueue failed: {e}")
+        return None
+
+
+def cloud_get_whatsapp_jobs(
+    limit: int = 100,
+    status: Optional[str] = None,
+    due_before: Optional[str] = None
+) -> Optional[List[Dict[str, Any]]]:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return None
+    try:
+        params: Dict[str, Any] = {
+            "select": "*",
+            "order": "created_at.desc",
+            "limit": str(max(1, min(limit, 500)))
+        }
+        if status:
+            params["status"] = f"eq.{status}"
+        if due_before:
+            params["status"] = "in.(queued,retry)"
+            params["next_attempt_at"] = f"lte.{due_before}"
+            params["order"] = "next_attempt_at.asc"
+        res = _http_session.get(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_dispatch_jobs",
+            headers=_cloud_headers(conf["supabase_key"]),
+            params=params,
+            timeout=8
+        )
+        if res.status_code == 200:
+            rows = res.json()
+            return rows if isinstance(rows, list) else None
+        return None
+    except Exception as e:
+        print(f"[Cloud Error] WhatsApp job lookup failed: {e}")
+        return None
+
+
+def cloud_update_whatsapp_job(job_id: str, fields: Dict[str, Any]) -> bool:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return False
+    try:
+        res = _http_session.patch(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_dispatch_jobs",
+            headers=_cloud_headers(conf["supabase_key"]),
+            params={"id": f"eq.{job_id}"},
+            json=fields,
+            timeout=8
+        )
+        return res.status_code in (200, 204)
+    except Exception as e:
+        print(f"[Cloud Error] WhatsApp job update failed: {e}")
+        return False
+
+
+def cloud_claim_whatsapp_job(job_id: str, attempt_count: int, updated_at: str) -> bool:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return False
+    try:
+        res = _http_session.patch(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_dispatch_jobs",
+            headers=_cloud_headers(conf["supabase_key"]),
+            params={"id": f"eq.{job_id}", "status": "in.(queued,retry)"},
+            json={
+                "status": "sending",
+                "attempt_count": attempt_count,
+                "updated_at": updated_at,
+                "last_error": None,
+            },
+            timeout=8
+        )
+        if res.status_code not in (200, 204):
+            return False
+        if res.status_code == 204:
+            return True
+        rows = res.json()
+        return isinstance(rows, list) and bool(rows)
+    except Exception as e:
+        print(f"[Cloud Error] WhatsApp job claim failed: {e}")
+        return False
+
+
+def cloud_find_whatsapp_job(provider_message_id: str) -> Optional[Dict[str, Any]]:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        raise RuntimeError("Supabase WhatsApp queue is unavailable.")
+    try:
+        res = _http_session.get(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_dispatch_jobs",
+            headers=_cloud_headers(conf["supabase_key"]),
+            params={"provider_message_id": f"eq.{provider_message_id}", "select": "*", "limit": "1"},
+            timeout=6
+        )
+        if res.status_code != 200:
+            raise RuntimeError("Could not look up the WhatsApp delivery event.")
+        rows = res.json()
+        return rows[0] if isinstance(rows, list) and rows else None
+    except requests.RequestException as e:
+        print(f"[Cloud Error] WhatsApp webhook lookup failed: {type(e).__name__}")
+        raise RuntimeError("Could not look up the WhatsApp delivery event.") from e
+
+
+def cloud_get_whatsapp_job(job_id: str) -> Optional[Dict[str, Any]]:
+    conf = get_cloud_config()
+    if not conf.get("is_connected") or not conf.get("supabase_url"):
+        return None
+    try:
+        res = _http_session.get(
+            f"{conf['supabase_url']}/rest/v1/whatsapp_dispatch_jobs",
+            headers=_cloud_headers(conf["supabase_key"]),
+            params={"id": f"eq.{job_id}", "select": "*", "limit": "1"},
+            timeout=6
+        )
+        rows = res.json() if res.status_code == 200 else []
+        return rows[0] if isinstance(rows, list) and rows else None
+    except Exception as e:
+        print(f"[Cloud Error] WhatsApp job lookup failed: {e}")
+        return None
+
 def push_all_local_to_cloud() -> Dict[str, Any]:
     """Uploads all local business JSON data to Supabase Cloud tables."""
     conf = get_cloud_config()
@@ -267,7 +491,7 @@ def export_cloud_backup_zip() -> Path:
     tables = [
         "bills", "products", "customers", "stock", "staff", 
         "daily_expenses", "appointments", "card_membership",
-        "supplier_dealers", "supplier_payments", "shop_settings",
+        "supplier_dealers", "supplier_payments", "shop_settings", "whatsapp_dispatch_jobs",
         "tax_settings", "upi_settings", "print_settings", "activity_log"
     ]
 

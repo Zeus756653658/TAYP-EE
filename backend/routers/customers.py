@@ -13,20 +13,9 @@ class CustomerSchema(BaseModel):
     email: Optional[str] = ""
     address: Optional[str] = ""
     loyalty_points: Optional[int] = 0
-    wallet_balance: Optional[float] = 0.0
-    khata_balance: Optional[float] = 0.0
+    whatsapp_opt_in: Optional[bool] = None
     membership_tier: Optional[str] = "Regular"
     notes: Optional[str] = ""
-
-class WalletTransactionSchema(BaseModel):
-    amount: float
-    payment_mode: str = "Cash"
-    notes: Optional[str] = "Wallet top-up"
-
-class KhataSettlementSchema(BaseModel):
-    amount: float
-    payment_mode: str = "Cash"
-    notes: Optional[str] = "Khata payment received"
 
 @router.get("", response_model=List[dict])
 def list_customers():
@@ -55,6 +44,7 @@ def add_customer(cust: CustomerSchema):
         cust.id = f"CUST-{len(customers) + 1:03d}"
 
     data = cust.model_dump()
+    data["whatsapp_opt_in"] = bool(cust.whatsapp_opt_in)
     data["total_visits"] = 0
     data["total_spend"] = 0.0
     customers.append(data)
@@ -71,6 +61,10 @@ def update_customer(cust_id: str, cust: CustomerSchema):
             updated["id"] = cust_id
             updated["total_visits"] = c.get("total_visits", 0)
             updated["total_spend"] = c.get("total_spend", 0.0)
+            updated["whatsapp_opt_in"] = (
+                cust.whatsapp_opt_in if cust.whatsapp_opt_in is not None
+                else c.get("whatsapp_opt_in", False)
+            )
             customers[idx] = updated
             save_json("customers", customers)
             log_activity("CUSTOMER_UPDATE", f"Updated customer {cust.name} ({cust_id})")
@@ -87,29 +81,3 @@ def delete_customer(cust_id: str):
     cloud_delete_record("customers", "id", cust_id)
     log_activity("CUSTOMER_DELETE", f"Deleted customer {cust_id}")
     return {"status": "success", "deleted_id": cust_id}
-
-@router.post("/{cust_id}/recharge-wallet")
-def recharge_wallet(cust_id: str, tx: WalletTransactionSchema):
-    customers = load_json("customers", [])
-    for idx, c in enumerate(customers):
-        if c["id"] == cust_id:
-            current_bal = c.get("wallet_balance", 0.0)
-            new_bal = current_bal + tx.amount
-            c["wallet_balance"] = round(new_bal, 2)
-            save_json("customers", customers)
-            log_activity("WALLET_RECHARGE", f"Customer {c['name']} recharged wallet with ₹{tx.amount}. New balance: ₹{c['wallet_balance']}")
-            return {"status": "success", "new_balance": c["wallet_balance"]}
-    raise HTTPException(status_code=404, detail="Customer not found")
-
-@router.post("/{cust_id}/settle-khata")
-def settle_khata(cust_id: str, tx: KhataSettlementSchema):
-    customers = load_json("customers", [])
-    for idx, c in enumerate(customers):
-        if c["id"] == cust_id:
-            current_khata = c.get("khata_balance", 0.0)
-            new_khata = max(0.0, current_khata - tx.amount)
-            c["khata_balance"] = round(new_khata, 2)
-            save_json("customers", customers)
-            log_activity("KHATA_SETTLEMENT", f"Customer {c['name']} settled ₹{tx.amount} khata. Pending: ₹{c['khata_balance']}")
-            return {"status": "success", "pending_khata": c["khata_balance"]}
-    raise HTTPException(status_code=404, detail="Customer not found")

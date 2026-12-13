@@ -254,6 +254,80 @@
         </div>
         <button onclick="AdminConsole.saveCloudSettings()" class="px-3.5 py-2 rounded bg-[#2E844A] text-white text-xs font-bold">Test &amp; Save Cloud</button>
       </div>
+
+      <div class="md:col-span-2 bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase text-[#181818]">WhatsApp Invoice Automation</h3>
+            <p class="text-[11px] text-[#706E6B] mt-1">Automatically dispatch a PDF only after full payment and recorded customer opt-in. Pending UPI/Card invoices are not sent.</p>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-bold text-[#181818]">
+            <input id="wa-enabled" type="checkbox" class="w-4 h-4">
+            Enable automation
+          </label>
+        </div>
+        <div id="wa-config-status" class="text-[11px] rounded bg-[#F8FAFC] border border-[#DDDBDA] px-3 py-2 text-[#706E6B]">Checking WhatsApp configuration…</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Phone Number ID
+            <input id="wa-phone-number-id" type="text" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" autocomplete="off">
+          </label>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Business Account ID
+            <input id="wa-business-account-id" type="text" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" autocomplete="off">
+          </label>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Graph API Version
+            <input id="wa-api-version" type="text" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" placeholder="v23.0">
+          </label>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Approved Template Name
+            <input id="wa-template-name" type="text" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" placeholder="taypee_paid_invoice">
+          </label>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Template Language
+            <input id="wa-template-language" type="text" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" placeholder="en_US">
+          </label>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Access Token
+            <input id="wa-access-token" type="password" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" placeholder="Leave blank to keep current token" autocomplete="new-password">
+          </label>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Webhook App Secret
+            <input id="wa-app-secret" type="password" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" placeholder="Leave blank to keep current secret" autocomplete="new-password">
+          </label>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B]">Webhook Verify Token
+            <input id="wa-verify-token" type="password" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono" placeholder="Leave blank to keep current token" autocomplete="new-password">
+          </label>
+        </div>
+        <label class="block text-[10px] font-bold uppercase text-[#706E6B]">Message Preview (must match the approved Meta template)
+          <textarea id="wa-message-template" rows="12" class="w-full slds-input px-3 py-2 mt-1 text-xs font-mono"></textarea>
+        </label>
+        <p class="text-[10px] text-[#706E6B]">Template variables: <code>{{customer_name}}</code>, <code>{{shop_name}}</code>, <code>{{invoice_number}}</code>, <code>{{invoice_date}}</code>, <code>{{invoice_amount}}</code>. Meta approval is required before sending to customers.</p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="AdminConsole.saveWhatsAppSettings()" class="px-3.5 py-2 rounded bg-[#0176D3] text-white text-xs font-bold">Save WhatsApp Settings</button>
+          <button onclick="AdminConsole.testWhatsAppConnection()" class="px-3.5 py-2 rounded bg-[#2E844A] text-white text-xs font-bold">Test Meta Connection</button>
+        </div>
+        <div class="flex flex-wrap items-end gap-2 border-t border-[#DDDBDA] pt-3">
+          <label class="flex-1 min-w-[220px] text-[10px] font-bold uppercase text-[#706E6B]">Admin Test Number
+            <input id="wa-test-phone" type="tel" class="w-full slds-input px-3 py-2 mt-1 text-xs" placeholder="+91 98765 43210">
+          </label>
+          <button onclick="AdminConsole.sendWhatsAppTestMessage()" class="px-3.5 py-2 rounded bg-[#2E844A] text-white text-xs font-bold">Send Test PDF to This Number</button>
+        </div>
+      </div>
+
+      <div class="md:col-span-2 bg-white border border-[#DDDBDA] rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#DDDBDA] bg-[#F8FAFC] flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase text-[#181818]">WhatsApp Dispatch History</h3>
+            <p class="text-[10px] text-[#706E6B] mt-1">Unknown outcomes are not retried automatically; verify them in WhatsApp Manager first.</p>
+          </div>
+          <button onclick="AdminConsole.refreshWhatsAppHistory()" class="px-3 py-1.5 rounded border border-[#DDDBDA] text-xs font-bold">Refresh</button>
+        </div>
+        <div class="overflow-x-auto max-h-[360px] overflow-y-auto">
+          <table class="w-full text-left">
+            <thead class="sticky top-0 bg-[#F3F3F3] text-[10px] uppercase text-[#706E6B]">
+              <tr><th class="px-3 py-2">Invoice</th><th class="px-3 py-2">Phone</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Attempts</th><th class="px-3 py-2">Last Error</th><th class="px-3 py-2">Action</th></tr>
+            </thead>
+            <tbody id="wa-history-tbody" class="text-[11px] divide-y divide-[#F3F3F3]">
+              <tr><td colspan="6" class="py-5 text-center text-[#706E6B]">Loading WhatsApp dispatch history…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- INFRASTRUCTURE: DATABASE HEALTH -->

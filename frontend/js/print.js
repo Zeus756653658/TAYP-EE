@@ -37,6 +37,9 @@ const PrintEngine = {
         <div><strong>Date:</strong> ${bill.created_at_display || new Date().toLocaleString()}</div>
         ${bill.customer?.name ? `<div><strong>Customer:</strong> ${bill.customer.name} (${bill.customer.phone || ''})</div>` : '<div><strong>Customer:</strong> Cash Walk-In</div>'}
         <div><strong>Payment:</strong> ${bill.payment_mode}</div>
+        <div><strong>Status:</strong> ${bill.status || 'Paid'}</div>
+        <div><strong>Paid:</strong> ₹${Number(bill.amount_paid ?? bill.rounded_total).toFixed(2)}</div>
+        ${Number(bill.outstanding_amount || 0) > 0 ? `<div><strong>Outstanding:</strong> ₹${Number(bill.outstanding_amount).toFixed(2)}</div>` : ''}
         <div><strong>Cashier:</strong> ${bill.cashier || 'Admin'}</div>
       </div>
 
@@ -111,7 +114,10 @@ const PrintEngine = {
       `Subtotal: ₹${bill.subtotal}\n` +
       (bill.discount_amount > 0 ? `Discount: -₹${bill.discount_amount}\n` : '') +
       (bill.tax_amount > 0 ? `Tax (GST): ₹${bill.tax_amount}\n` : '') +
-      `*Total Paid: ₹${bill.rounded_total}* (${bill.payment_mode})\n\n` +
+      `Invoice Total: ₹${bill.rounded_total}\n` +
+      `*Paid: ₹${Number(bill.amount_paid ?? bill.rounded_total).toFixed(2)}*\n` +
+      (Number(bill.outstanding_amount || 0) > 0 ? `Outstanding: ₹${Number(bill.outstanding_amount).toFixed(2)}\n` : '') +
+      `Payment Status: ${bill.status || 'Paid'} (${bill.payment_mode})\n\n` +
       `Thank you for visiting ${shop.shop_name}! Have a wonderful day!`;
 
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;

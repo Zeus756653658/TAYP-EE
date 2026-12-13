@@ -474,8 +474,6 @@ const POS = {
     if (!insights) return;
     insights.classList.remove('hidden');
     document.getElementById('pos-insight-points').textContent = cust.loyalty_points || 0;
-    document.getElementById('pos-insight-wallet').textContent = `₹${(cust.wallet_balance || 0).toFixed(2)}`;
-    document.getElementById('pos-insight-khata').textContent = `₹${(cust.khata_balance || 0).toFixed(2)}`;
     document.getElementById('pos-insight-tier').textContent = cust.membership_tier || 'Regular';
   },
 
@@ -518,6 +516,12 @@ const POS = {
 
     const totals = this.calculateTotals();
     document.getElementById('checkout-modal-amount').textContent = `₹${totals.roundedTotal.toFixed(2)}`;
+    document.getElementById('checkout-whatsapp-optin').checked = Boolean(this.selectedCustomer?.whatsapp_opt_in);
+    document.getElementById('checkout-payment-confirmed').checked = false;
+    ['cash', 'upi', 'card'].forEach(method => {
+      const input = document.getElementById(`split-${method}`);
+      if (input) input.value = '0';
+    });
     document.getElementById('checkout-modal').classList.remove('hidden');
 
     this.selectPaymentMode(preferredMode);
@@ -528,8 +532,9 @@ const POS = {
   },
 
   selectPaymentMode(mode) {
+    const modes = ['Cash', 'UPI', 'Card', 'Split'];
+    if (!modes.includes(mode)) mode = 'Cash';
     this.selectedPaymentMode = mode;
-    const modes = ['Cash', 'UPI', 'Card', 'Wallet', 'Khata'];
 
     modes.forEach(m => {
       const btn = document.getElementById(`pay-mode-btn-${m}`);
@@ -543,7 +548,18 @@ const POS = {
     });
 
     const upiBox = document.getElementById('checkout-upi-box');
+    const confirmBox = document.getElementById('checkout-payment-confirm-box');
+    const splitBox = document.getElementById('checkout-split-box');
+    const confirmCheckbox = document.getElementById('checkout-payment-confirmed');
+    const finalizeButton = document.getElementById('checkout-finalize-btn');
     const totals = this.calculateTotals();
+
+    if (confirmCheckbox) confirmCheckbox.checked = false;
+    if (confirmBox) confirmBox.classList.toggle('hidden', !['UPI', 'Card', 'Split'].includes(mode));
+    if (splitBox) splitBox.classList.toggle('hidden', mode !== 'Split');
+    if (finalizeButton) {
+      this.updatePaymentActionLabel();
+    }
 
     if (mode === 'UPI') {
       if (upiBox) {
@@ -558,9 +574,22 @@ const POS = {
     }
   },
 
+  updatePaymentActionLabel() {
+    const finalizeButton = document.getElementById('checkout-finalize-btn');
+    const label = finalizeButton?.querySelector('span');
+    if (!label) return;
+    const mode = this.selectedPaymentMode || 'Cash';
+    const confirmed = document.getElementById('checkout-payment-confirmed')?.checked;
+    label.textContent = mode === 'Cash' ? 'Confirm Cash & Finalize'
+      : mode === 'Split' ? 'Save Confirmed Split Payment'
+        : confirmed ? 'Confirm Payment & Finalize' : 'Create Pending Invoice';
+  },
+
   async finalizeBill() {
     const totals = this.calculateTotals();
     const mode = this.selectedPaymentMode || 'Cash';
+    const paymentConfirmed = mode === 'Cash'
+      || (['UPI', 'Card', 'Split'].includes(mode) && document.getElementById('checkout-payment-confirmed').checked);
 
     // Auto-detect inline customer inputs if entered
     const inlinePhone = document.getElementById('pos-inline-phone')?.value.trim();
@@ -575,14 +604,24 @@ const POS = {
       customerData.name = inlineName;
     }
 
-    // Verify wallet balance if wallet mode
-    if (mode === 'Wallet') {
-      if (!customerData || !customerData.phone) {
-        alert("Please enter customer phone with wallet balance to pay via Wallet.");
+    const splitDetails = mode === 'Split' ? {
+      Cash: Number(document.getElementById('split-cash').value || 0),
+      UPI: Number(document.getElementById('split-upi').value || 0),
+      Card: Number(document.getElementById('split-card').value || 0)
+    } : undefined;
+    if (mode === 'Split') {
+      const splitAmounts = Object.values(splitDetails);
+      if (splitAmounts.some(amount => !Number.isFinite(amount) || amount < 0)) {
+        alert('Split payment amounts must be valid non-negative numbers.');
         return;
       }
-      if ((customerData.wallet_balance || 0) < totals.roundedTotal) {
-        alert(`Insufficient wallet balance! Customer has ₹${customerData.wallet_balance || 0}, but total is ₹${totals.roundedTotal}.`);
+      const splitTotal = splitAmounts.reduce((sum, amount) => sum + amount, 0);
+      if (Math.round(splitTotal * 100) !== Math.round(totals.roundedTotal * 100)) {
+        alert('Cash, UPI and Card amounts must add up to the invoice total.');
+        return;
+      }
+      if (!paymentConfirmed) {
+        alert('Please confirm that all cash, UPI and card portions were received.');
         return;
       }
     }
@@ -600,6 +639,9 @@ const POS = {
       grand_total: totals.grandTotal,
       rounded_total: totals.roundedTotal,
       payment_mode: mode,
+      split_details: splitDetails,
+      payment_confirmed: paymentConfirmed,
+      whatsapp_opt_in: document.getElementById('checkout-whatsapp-optin').checked,
       cashier: window.AuthGate?.currentUserInfo?.name || window.AuthGate?.currentUsername || 'Admin'
     };
 
@@ -644,7 +686,43 @@ const POS = {
     document.getElementById('success-modal-invoice-no').textContent = bill.invoice_number;
     document.getElementById('success-modal-amount').textContent = `₹${bill.rounded_total.toFixed(2)}`;
     document.getElementById('success-modal-mode').textContent = bill.payment_mode;
+    const status = bill.status || 'Pending';
+    const paid = Number(bill.amount_paid || 0);
+    const due = Number(bill.outstanding_amount || 0);
+    const statusEl = document.getElementById('success-modal-payment-status');
+    statusEl.textContent = `${status} · Paid ₹${paid.toFixed(2)} · Due ₹${due.toFixed(2)}`;
+    statusEl.className = `text-xs font-bold mt-1 ${status === 'Paid' ? 'text-[#2E844A]' : 'text-[#B54708]'}`;
+    document.getElementById('success-modal-title').textContent = status === 'Paid'
+      ? 'Payment Confirmed'
+      : 'Invoice Created — Payment Pending';
+    const whatsappEl = document.getElementById('success-modal-whatsapp-status');
+    const whatsappStatus = bill.whatsapp_status || 'waiting_payment';
+    whatsappEl.textContent = `Automatic WhatsApp invoice: ${whatsappStatus.replaceAll('_', ' ')}`;
+    const confirmButton = document.getElementById('success-modal-confirm-payment');
+    confirmButton.classList.toggle('hidden', status === 'Paid' || !['UPI', 'Card'].includes(bill.payment_mode));
     document.getElementById('bill-success-modal').classList.remove('hidden');
+  },
+
+  async confirmCurrentPayment() {
+    if (!this.currentBillModal?.invoice_number) return;
+    const button = document.getElementById('success-modal-confirm-payment');
+    button.disabled = true;
+    try {
+      const response = await fetch(`/api/billing/bills/${encodeURIComponent(this.currentBillModal.invoice_number)}/confirm-payment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Could not confirm payment.');
+      this.currentBillModal = result.bill;
+      this.showBillSuccessModal(result.bill);
+      SoundEngine.success();
+    } catch (error) {
+      alert(`Payment confirmation error: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
   },
 
   printCurrentReceipt() {

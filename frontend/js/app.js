@@ -208,7 +208,7 @@ const App = {
         <div class="px-3 py-2 border-b border-[#F3F3F3] hover:bg-[#EBF7FE] flex items-center justify-between gap-2 text-xs">
           <div onclick="App.hideGlobalSearchDropdown(); App.selectCustomerForPOS('${c.id}')" class="flex-1 cursor-pointer">
             <div class="font-bold text-[#181818]">${c.name} <span class="font-mono text-[11px] text-[#706E6B]">(${c.phone})</span></div>
-            <div class="text-[10px] text-[#706E6B]">Tier: ${c.membership_tier || 'Regular'} • Pts: ${c.loyalty_points || 0} • Wallet: ₹${Number(c.wallet_balance || 0).toFixed(0)}</div>
+            <div class="text-[10px] text-[#706E6B]">Tier: ${c.membership_tier || 'Regular'} • Pts: ${c.loyalty_points || 0}</div>
           </div>
           <div class="flex items-center gap-1">
             <button onclick="App.hideGlobalSearchDropdown(); App.selectCustomerForPOS('${c.id}')" class="px-2 py-0.5 rounded bg-[#0176D3] text-white text-[10px] font-bold">Bill</button>
@@ -442,38 +442,57 @@ const App = {
     const monthPrefix = `${yyyy}-${mm}`;
 
     // Filter bills strictly for selected period
-    const filteredBills = (this.dashboardBillsList || []).filter(b => {
-      const created = String(b.created_at || '');
-      if (period === 'today') return created.startsWith(todayPrefix);
-      if (period === 'month') return created.startsWith(monthPrefix);
+    const isInPeriod = value => {
+      const timestamp = String(value || '');
+      if (period === 'today') return timestamp.startsWith(todayPrefix);
+      if (period === 'month') return timestamp.startsWith(monthPrefix);
       return true;
-    });
+    };
 
     // 1. Payment Mode Breakdown
     const payContainer = document.getElementById('dash-payment-breakdown-container');
     if (payContainer) {
-      const modes = { 'Cash': 0, 'UPI': 0, 'Card': 0, 'Wallet': 0, 'Khata': 0 };
+      const modes = { 'Cash': 0, 'UPI': 0, 'Card': 0 };
       let totalRev = 0;
-      filteredBills.forEach(b => {
-        const m = b.payment_mode || 'Cash';
-        const amt = Number(b.rounded_total || 0);
-        if (modes[m] !== undefined) modes[m] += amt;
-        else modes[m] = amt;
-        totalRev += amt;
+      (this.dashboardBillsList || []).forEach(b => {
+        const payments = Array.isArray(b.payment_history) ? b.payment_history : [];
+        if (payments.length) {
+          payments.filter(payment => isInPeriod(payment.recorded_at)).forEach(payment => {
+            const mode = payment.mode;
+            const amount = Number(payment.amount || 0);
+            if (modes[mode] !== undefined) {
+              modes[mode] += amount;
+              totalRev += amount;
+            }
+          });
+        } else if (b.status === 'Paid' && isInPeriod(b.created_at)) {
+          if (b.payment_mode === 'Split') {
+            Object.entries(b.split_details || {}).forEach(([mode, value]) => {
+              const amount = Number(value || 0);
+              if (['Cash', 'UPI', 'Card'].includes(mode)) {
+                modes[mode] += amount;
+                totalRev += amount;
+              }
+            });
+          } else if (['Cash', 'UPI', 'Card'].includes(b.payment_mode || 'Cash')) {
+            const mode = b.payment_mode || 'Cash';
+            const amount = Number(b.rounded_total || 0);
+            modes[mode] += amount;
+            totalRev += amount;
+          }
+        }
       });
 
       const colors = {
         'Cash': 'bg-[#2E844A]',
         'UPI': 'bg-[#0176D3]',
-        'Card': 'bg-[#8E44AD]',
-        'Wallet': 'bg-[#DD7A00]',
-        'Khata': 'bg-[#EA001E]'
+        'Card': 'bg-[#8E44AD]'
       };
 
       if (totalRev === 0 && period === 'today') {
         payContainer.innerHTML = `
           <div class="py-6 text-center text-xs text-[#706E6B] space-y-2">
-            <i data-lucide="wallet" class="w-7 h-7 mx-auto text-[#C9C7C5] stroke-1"></i>
+            <i data-lucide="chart-no-axes-column-increasing" class="w-7 h-7 mx-auto text-[#C9C7C5] stroke-1"></i>
             <div class="font-semibold text-[#181818]">No collections recorded today yet (₹0.00)</div>
             <div class="text-[11px]">New bills generated today will appear here live.</div>
           </div>
@@ -1233,7 +1252,14 @@ const App = {
       if (cached && (!this.customersList || this.customersList.length === 0)) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          this.customersList = parsed;
+          this.customersList = parsed.map(customer => {
+            const sanitized = { ...customer };
+            delete sanitized.wallet_balance;
+            delete sanitized.khata_balance;
+            delete sanitized.khata_payment_history;
+            return sanitized;
+          });
+          localStorage.setItem('taypee_customers_cache', JSON.stringify(this.customersList));
         }
       }
     } catch (_) {}
@@ -1247,24 +1273,16 @@ const App = {
       // Update Customer Stats
       const totalAccounts = this.customersList.length;
       let totalPoints = 0;
-      let totalWallet = 0;
-      let totalKhata = 0;
 
       this.customersList.forEach(c => {
         totalPoints += c.loyalty_points || 0;
-        totalWallet += c.wallet_balance || 0;
-        totalKhata += c.khata_balance || 0;
       });
 
       const totalEl = document.getElementById('cust-stat-total');
       const pointsEl = document.getElementById('cust-stat-points');
-      const walletEl = document.getElementById('cust-stat-wallet');
-      const khataEl = document.getElementById('cust-stat-khata');
 
       if (totalEl) totalEl.textContent = totalAccounts;
       if (pointsEl) pointsEl.textContent = `${totalPoints} pts`;
-      if (walletEl) walletEl.textContent = `₹${totalWallet.toFixed(2)}`;
-      if (khataEl) khataEl.textContent = `₹${totalKhata.toFixed(2)}`;
 
       this.renderCustomersTable();
     } catch (e) {
@@ -1306,7 +1324,7 @@ const App = {
     });
 
     if (filtered.length === 0) {
-      table.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-[#706E6B]">No matching customer accounts found.</td></tr>`;
+      table.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-[#706E6B]">No matching customer accounts found.</td></tr>`;
       return;
     }
 
@@ -1325,17 +1343,9 @@ const App = {
           </span>
         </td>
         <td class="py-2.5 px-4 font-mono text-[#DD7A00] font-bold">${c.loyalty_points || 0} pts</td>
-        <td class="py-2.5 px-4 font-mono text-[#2E844A] font-bold">₹${(c.wallet_balance || 0).toFixed(2)}</td>
-        <td class="py-2.5 px-4 font-mono text-[#EA001E] font-bold">₹${(c.khata_balance || 0).toFixed(2)}</td>
         <td class="py-2.5 px-4 text-right flex items-center justify-end gap-1.5 flex-wrap">
           <button onclick="App.openEditCustomerModal('${c.id}')" class="px-2 py-1 rounded bg-white hover:bg-[#F3F3F3] text-[#181818] border border-[#DDDBDA] transition-all text-[11px] font-semibold flex items-center gap-1" title="Edit Customer">
             <i data-lucide="edit-3" class="w-3 h-3 text-[#0176D3]"></i> Edit
-          </button>
-          <button onclick="App.openWalletRechargeModal('${c.id}', '${c.name.replace(/'/g, "\\'")}', ${c.wallet_balance || 0})" class="px-2 py-1 rounded bg-white hover:bg-[#F3F3F3] text-[#0176D3] border border-[#DDDBDA] transition-all text-[11px] font-semibold">
-            + Recharge
-          </button>
-          <button onclick="App.openKhataModal('${c.id}', '${c.name.replace(/'/g, "\\'")}', ${c.khata_balance || 0})" class="px-2 py-1 rounded bg-white hover:bg-[#FFF4E8] text-[#DD7A00] border border-[#DDDBDA] transition-all text-[11px] font-semibold">
-            Settle Khata
           </button>
           <button onclick="App.selectCustomerForPOS('${c.id}')" class="px-2.5 py-1 rounded bg-[#0176D3] hover:bg-[#014486] text-white transition-all text-[11px] font-bold">
             Bill
@@ -2331,9 +2341,7 @@ const App = {
         name: apt.customer_name,
         phone: apt.customer_phone,
         membership_tier: 'Regular',
-        loyalty_points: 0,
-        wallet_balance: 0.0,
-        khata_balance: 0.0
+        loyalty_points: 0
       };
     }
 
@@ -2425,7 +2433,6 @@ const App = {
     }
 
     const isEdit = Boolean(this.editingCustomerId);
-    const existing = isEdit ? this.customersList.find(c => c.id === this.editingCustomerId) : null;
     const url = isEdit ? `/api/customers/${this.editingCustomerId}` : '/api/customers';
     const method = isEdit ? 'PUT' : 'POST';
 
@@ -2435,8 +2442,6 @@ const App = {
       email,
       membership_tier: tier,
       loyalty_points: points,
-      wallet_balance: existing ? (existing.wallet_balance || 0.0) : 0.0,
-      khata_balance: existing ? (existing.khata_balance || 0.0) : 0.0,
       notes
     };
 
@@ -2473,66 +2478,6 @@ const App = {
       if (!res.ok) throw new Error("Failed to delete customer");
       SoundEngine.beep();
       await this.loadCustomers();
-    } catch (e) {
-      alert(e.message);
-    }
-  },
-
-  activeRechargeCustId: null,
-  openWalletRechargeModal(id, name, balance) {
-    this.activeRechargeCustId = id;
-    document.getElementById('recharge-cust-name').textContent = `${name} (Current: ₹${balance})`;
-    document.getElementById('recharge-amount').value = '';
-    document.getElementById('wallet-recharge-modal').classList.remove('hidden');
-  },
-
-  async submitWalletRecharge() {
-    const amt = parseFloat(document.getElementById('recharge-amount').value);
-    if (!amt || amt <= 0) {
-      alert("Please enter a valid amount");
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/customers/${this.activeRechargeCustId}/recharge-wallet`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amt, payment_mode: "Cash" })
-      });
-      const data = await res.json();
-      document.getElementById('wallet-recharge-modal').classList.add('hidden');
-      SoundEngine.success();
-      this.loadCustomers();
-    } catch (e) {
-      alert(e.message);
-    }
-  },
-
-  activeKhataCustId: null,
-  openKhataModal(id, name, pending) {
-    this.activeKhataCustId = id;
-    document.getElementById('khata-cust-name').textContent = name;
-    document.getElementById('khata-pending-amt').textContent = `₹${pending}`;
-    document.getElementById('khata-pay-amount').value = '';
-    document.getElementById('khata-modal').classList.remove('hidden');
-  },
-
-  async submitKhata() {
-    const amt = parseFloat(document.getElementById('khata-pay-amount').value);
-    if (!amt || amt <= 0) {
-      alert("Please enter a valid amount");
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/customers/${this.activeKhataCustId}/settle-khata`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amt, payment_mode: "Cash" })
-      });
-      document.getElementById('khata-modal').classList.add('hidden');
-      SoundEngine.success();
-      this.loadCustomers();
     } catch (e) {
       alert(e.message);
     }

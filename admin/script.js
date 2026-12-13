@@ -2,6 +2,8 @@ const AdminConsole = {
   currentUser: null,
   currentSection: 'settings',
   infrastructureOverview: null,
+  whatsappSettings: null,
+  whatsappHistory: [],
   shopRegistry: null,
   databaseHealth: null,
   crashLogs: [],
@@ -348,7 +350,9 @@ const AdminConsole = {
     const loaders = {
       settings: [
         ['cloudStatus', '/api/system/cloud-status'],
-        ['maintenanceStatus', '/api/system/maintenance']
+        ['maintenanceStatus', '/api/system/maintenance'],
+        ['whatsappSettings', '/api/whatsapp/admin/settings'],
+        ['whatsappHistory', '/api/whatsapp/admin/history?limit=100']
       ],
       database: [['databaseHealth', '/api/system/database-health']],
       crashlogs: [['crashLogs', '/api/system/crash-logs?limit=200']],
@@ -518,6 +522,141 @@ const AdminConsole = {
     const identity = overview.identity || {};
     document.getElementById('setting-app-name').value = identity.app_name || '';
     document.getElementById('setting-cloud-url').value = overview.cloud?.supabase_url || '';
+    this.renderWhatsAppSettings();
+    this.renderWhatsAppHistory();
+  },
+
+  escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[char]);
+  },
+
+  renderWhatsAppSettings() {
+    const config = this.whatsappSettings || {};
+    const credentials = config.credentials || {};
+    document.getElementById('wa-enabled').checked = Boolean(config.enabled);
+    document.getElementById('wa-phone-number-id').value = config.phone_number_id || '';
+    document.getElementById('wa-business-account-id').value = config.business_account_id || '';
+    document.getElementById('wa-api-version').value = config.graph_api_version || '';
+    document.getElementById('wa-template-name').value = config.template_name || '';
+    document.getElementById('wa-template-language').value = config.template_language || 'en_US';
+    document.getElementById('wa-message-template').value = config.message_template || '';
+    const token = credentials.access_token_configured
+      ? `Configured ${credentials.access_token_masked || ''}`
+      : 'Not configured';
+    const queue = config.queue_ready ? 'Durable Supabase queue ready' : 'Queue unavailable — run the WhatsApp schema migration';
+    const status = document.getElementById('wa-config-status');
+    status.textContent = `${config.enabled ? 'Automation enabled' : 'Automation disabled'} · Access token ${token} · App secret ${credentials.app_secret_configured ? 'configured' : 'not configured'} · Webhook verify token ${credentials.webhook_verify_token_configured ? 'configured' : 'not configured'} · ${queue}`;
+    status.className = `text-[11px] rounded border px-3 py-2 ${config.queue_ready ? 'bg-[#EBF5EE] border-[#A3D9B5] text-[#226438]' : 'bg-[#FFF7E8] border-[#FFD599] text-[#8C4B00]'}`;
+  },
+
+  renderWhatsAppHistory() {
+    const tbody = document.getElementById('wa-history-tbody');
+    if (!tbody) return;
+    const jobs = this.whatsappHistory?.jobs || [];
+    if (!jobs.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-5 text-center text-[#706E6B]">No WhatsApp dispatch jobs yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = jobs.map(job => {
+      const status = this.escapeHtml(job.status || 'unknown');
+      const error = this.escapeHtml(job.last_error || '');
+      const retryButton = ['failed', 'retry'].includes(job.status)
+        ? `<button onclick="AdminConsole.retryWhatsAppJob('${this.escapeHtml(job.id)}')" class="px-2 py-1 rounded bg-[#0176D3] text-white text-[10px] font-bold">Retry</button>`
+        : job.status === 'unknown'
+          ? '<span class="text-[#8C4B00] text-[10px]">Check provider first</span>'
+          : '';
+      return `<tr class="hover:bg-[#F8FAFC]">
+        <td class="px-3 py-2 font-mono">${this.escapeHtml(job.invoice_number || '')}</td>
+        <td class="px-3 py-2 font-mono">${this.escapeHtml(job.customer_phone_masked || '')}</td>
+        <td class="px-3 py-2 font-bold">${status}</td>
+        <td class="px-3 py-2">${Number(job.attempt_count || 0)} / ${Number(job.manual_retry_count || 0)} manual retries</td>
+        <td class="px-3 py-2 max-w-[260px] truncate" title="${error}">${error}</td>
+        <td class="px-3 py-2">${retryButton}</td>
+      </tr>`;
+    }).join('');
+  },
+
+  async refreshWhatsAppHistory() {
+    try {
+      this.whatsappHistory = await this.apiFetchJson('/api/whatsapp/admin/history?limit=100');
+      this.renderWhatsAppHistory();
+    } catch (error) {
+      this.showToast(error.message, true);
+    }
+  },
+
+  async saveWhatsAppSettings() {
+    const payload = {
+      enabled: document.getElementById('wa-enabled').checked,
+      phone_number_id: document.getElementById('wa-phone-number-id').value.trim(),
+      business_account_id: document.getElementById('wa-business-account-id').value.trim(),
+      graph_api_version: document.getElementById('wa-api-version').value.trim(),
+      template_name: document.getElementById('wa-template-name').value.trim(),
+      template_language: document.getElementById('wa-template-language').value.trim(),
+      message_template: document.getElementById('wa-message-template').value,
+      access_token: document.getElementById('wa-access-token').value,
+      app_secret: document.getElementById('wa-app-secret').value,
+      webhook_verify_token: document.getElementById('wa-verify-token').value
+    };
+    try {
+      this.whatsappSettings = await this.apiFetchJson('/api/whatsapp/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      ['wa-access-token', 'wa-app-secret', 'wa-verify-token'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      this.renderWhatsAppSettings();
+      this.showToast(this.whatsappSettings.settings_synced_to_cloud
+        ? 'WhatsApp settings saved securely.'
+        : 'Settings saved on this server only. Configure Supabase cloud persistence before relying on restart-safe automation.',
+      !this.whatsappSettings.settings_synced_to_cloud);
+    } catch (error) {
+      this.showToast(error.message, true);
+    }
+  },
+
+  async testWhatsAppConnection() {
+    try {
+      const result = await this.apiFetchJson('/api/whatsapp/admin/test-connection', { method: 'POST' });
+      this.showToast(`Meta connection verified${result.verified_name ? ` for ${result.verified_name}` : ''}.`);
+    } catch (error) {
+      this.showToast(error.message, true);
+    }
+  },
+
+  async sendWhatsAppTestMessage() {
+    const phone = document.getElementById('wa-test-phone').value.trim();
+    if (!phone) return this.showToast('Enter the admin test number first.', true);
+    if (!confirm(`Send a WhatsApp test PDF to ${phone}? This sends one real message.`)) return;
+    try {
+      await this.apiFetchJson('/api/whatsapp/admin/test-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone })
+      });
+      this.showToast('Test PDF sent to Meta. Delivery status will appear in WhatsApp Manager.');
+    } catch (error) {
+      this.showToast(error.message, true);
+    }
+  },
+
+  async retryWhatsAppJob(jobId) {
+    if (!confirm('Retry this failed WhatsApp dispatch now?')) return;
+    try {
+      await this.apiFetchJson(`/api/whatsapp/admin/jobs/${encodeURIComponent(jobId)}/retry`, { method: 'POST' });
+      this.showToast('WhatsApp retry queued.');
+      await this.refreshWhatsAppHistory();
+    } catch (error) {
+      this.showToast(error.message, true);
+    }
   },
 
   async saveInfrastructureSettings() {

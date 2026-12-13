@@ -48,6 +48,7 @@ Desktop.ini
 
 # --- 6. Temporary & Testing Artifacts ---
 test_*.py
+!tests/test_whatsapp_automation.py
 test_*.html
 cdp_*.py
 cdp_*.png

@@ -18,17 +18,33 @@ from backend.routers import (
     expenses,
     appointments,
     settings,
-    system
+    system,
+    whatsapp
 )
 from backend.routers.auth import get_request_user, get_auth_config
-from backend.database import log_crash
+from backend.database import log_crash, purge_removed_wallet_khata_data
+from backend.database import log_activity
+from backend.whatsapp import process_due_whatsapp_jobs
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await asyncio.get_running_loop().run_in_executor(None, purge_removed_wallet_khata_data)
     # Start 3:00 PM (15:00) Maintenance background task
-    task = asyncio.create_task(maintenance_background_scheduler())
+    maintenance_task = asyncio.create_task(maintenance_background_scheduler())
+    whatsapp_task = asyncio.create_task(whatsapp_dispatch_scheduler())
     yield
-    task.cancel()
+    maintenance_task.cancel()
+    whatsapp_task.cancel()
+    await asyncio.gather(maintenance_task, whatsapp_task, return_exceptions=True)
+
+
+async def whatsapp_dispatch_scheduler():
+    while True:
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, process_due_whatsapp_jobs)
+        except Exception as exc:
+            log_activity("WHATSAPP_WORKER_ERROR", f"{type(exc).__name__}: {str(exc)[:300]}", user="system")
+        await asyncio.sleep(10)
 
 app = FastAPI(
     title=APP_NAME,
@@ -68,6 +84,7 @@ PUBLIC_API_PATHS = {
     "/api/system/verify-bypass-pin",
     "/api/system/cloud-status",
     "/api/system/version",
+    "/api/whatsapp/webhook",
     "/api/ping",
     "/api/appointments/booking-catalog",
     "/api/appointments/booked-slots",
@@ -102,6 +119,7 @@ app.include_router(expenses.router)
 app.include_router(appointments.router)
 app.include_router(settings.router)
 app.include_router(system.router)
+app.include_router(whatsapp.router)
 
 # Serve Frontend static assets
 app.mount("/css", StaticFiles(directory=FRONTEND_DIR / "css"), name="css")
