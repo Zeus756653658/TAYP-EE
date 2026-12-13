@@ -76,16 +76,7 @@ const App = {
     try { POS.init(); } catch (e) { console.warn("Init POS:", e); }
     try { MaintenanceEngine.init(); } catch (e) { console.warn("Init Maintenance:", e); }
 
-    // Global ESC listener to close App Launcher & Global Search dropdown
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        const launcher = document.getElementById('app-launcher-modal');
-        if (launcher && !launcher.classList.contains('hidden')) {
-          App.closeAppLauncher();
-        }
-        App.hideGlobalSearchDropdown();
-      }
-    });
+    this.setupKeyboardShortcuts();
 
     // Click outside Global Search closes dropdown
     document.addEventListener('click', (e) => {
@@ -99,6 +90,113 @@ const App = {
     this.switchTab('pos');
 
     if (window.lucide) window.lucide.createIcons();
+  },
+
+  setupKeyboardShortcuts() {
+    window.addEventListener('keydown', (event) => {
+      if (event.isComposing || event.repeat) return;
+
+      const target = event.target instanceof Element ? event.target : null;
+      const editable = target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
+      const isVisible = id => {
+        const element = document.getElementById(id);
+        return Boolean(element && !element.classList.contains('hidden'));
+      };
+      const helpOpen = isVisible('keyboard-shortcuts-modal');
+      const checkoutOpen = isVisible('checkout-modal');
+      const successOpen = isVisible('bill-success-modal');
+
+      if (event.key === 'F1') {
+        event.preventDefault();
+        this.toggleKeyboardShortcuts();
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (helpOpen) {
+          document.getElementById('keyboard-shortcuts-modal').classList.add('hidden');
+        } else if (checkoutOpen) {
+          POS.closeCheckoutModal();
+        } else if (successOpen) {
+          POS.closeSuccessModal();
+        } else if (isVisible('app-launcher-modal')) {
+          this.closeAppLauncher();
+        } else if (isVisible('global-search-dropdown')) {
+          this.hideGlobalSearchDropdown();
+        } else {
+          const modal = Array.from(document.querySelectorAll('.fixed.inset-0'))
+            .filter(element => !element.classList.contains('hidden')
+              && !['admin-selflock-overlay', 'maintenance-fullscreen-overlay', 'idle-timeout-modal'].includes(element.id))
+            .sort((left, right) => Number.parseInt(getComputedStyle(left).zIndex || '0', 10)
+              - Number.parseInt(getComputedStyle(right).zIndex || '0', 10))
+            .pop();
+          if (modal) {
+            modal.classList.add('hidden');
+          } else if (editable) {
+            if (target.id === 'pos-search-input' && target.value) this.clearPOSSearch();
+            else if (target.id === 'global-search-input' && target.value) this.clearGlobalSearch();
+          } else if (POS.searchQuery) {
+            this.clearPOSSearch();
+          } else if (POS.activeCategory !== 'All') {
+            this.backToCategories();
+          }
+        }
+        return;
+      }
+
+      if (helpOpen) return;
+      const blockingModal = Array.from(document.querySelectorAll('.fixed.inset-0'))
+        .find(element => !element.classList.contains('hidden')
+          && !['checkout-modal', 'bill-success-modal'].includes(element.id));
+      if (blockingModal) return;
+
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && checkoutOpen) {
+        event.preventDefault();
+        POS.finalizeBill();
+        return;
+      }
+
+      if (!event.ctrlKey && !event.metaKey && event.altKey && !editable && /^[1-9]$/.test(event.key)) {
+        const tabs = ['pos', 'dashboard', 'customers', 'inventory', 'staff', 'expenses', 'appointments', 'maintenance', 'settings'];
+        event.preventDefault();
+        this.hideGlobalSearchDropdown();
+        this.switchTab(tabs[Number(event.key) - 1]);
+        return;
+      }
+
+      if (checkoutOpen && ['F2', 'F3'].includes(event.key)) {
+        event.preventDefault();
+        return;
+      }
+
+      if (event.key === 'F2' || event.key === 'F3') {
+        event.preventDefault();
+        this.hideGlobalSearchDropdown();
+        if (successOpen) POS.closeSuccessModal();
+        this.switchTab('pos');
+        const input = document.getElementById(event.key === 'F2' ? 'pos-search-input' : 'pos-inline-phone');
+        if (input) {
+          input.focus();
+          if (event.key === 'F2') input.select();
+        }
+        return;
+      }
+
+      const checkoutModes = { F4: 'Cash', F6: 'Card', F7: 'Split', F8: 'UPI' };
+      if (checkoutModes[event.key]) {
+        event.preventDefault();
+        this.hideGlobalSearchDropdown();
+        if (successOpen) POS.closeSuccessModal();
+        if (checkoutOpen) POS.selectPaymentMode(checkoutModes[event.key]);
+        else POS.openCheckoutModal(checkoutModes[event.key]);
+      }
+    });
+  },
+
+  toggleKeyboardShortcuts() {
+    const help = document.getElementById('keyboard-shortcuts-modal');
+    if (help) help.classList.toggle('hidden');
   },
 
   async refreshAllData() {

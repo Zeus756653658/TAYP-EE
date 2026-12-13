@@ -420,7 +420,7 @@
     <button id="nav-btn-pos" onclick="App.switchTab('pos')" class="flex items-center gap-2 px-4 py-3 text-xs font-bold text-[#0176D3] border-b-2 border-[#0176D3] bg-[#F3F3F3] transition-all whitespace-nowrap cursor-pointer">
       <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
       <span>POS Terminal</span>
-      <span class="text-[10px] font-mono px-1 py-0.2 rounded bg-[#EBF7FE] text-[#0176D3] border border-[#C5E8FC] hidden sm:inline">F2</span>
+      <span class="text-[10px] font-mono px-1 py-0.2 rounded bg-[#EBF7FE] text-[#0176D3] border border-[#C5E8FC] hidden sm:inline">F2 Search</span>
     </button>
 
     <button id="nav-btn-dashboard" onclick="App.switchTab('dashboard')" class="flex items-center gap-2 px-4 py-3 text-xs font-semibold text-[#3E3E3C] hover:text-[#0176D3] hover:bg-[#F9F9FA] border-b-2 border-transparent transition-all whitespace-nowrap cursor-pointer">
@@ -1960,11 +1960,11 @@
             <h4 class="text-xs font-bold uppercase tracking-wider text-[#706E6B] flex items-center gap-1.5">
               <i data-lucide="zap" class="w-3.5 h-3.5 text-[#FE9339]"></i> Quick Actions
             </h4>
-            <span class="text-[10px] text-[#706E6B]">1-Click Operations</span>
+            <button type="button" onclick="App.toggleKeyboardShortcuts()" class="text-[10px] text-[#0176D3] hover:underline font-semibold">Keyboard shortcuts (F1)</button>
           </div>
 
           <div id="app-launcher-actions-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <button onclick="App.closeAppLauncher(); App.switchTab('pos'); document.getElementById('pos-inline-phone').focus();" class="app-launcher-action p-2.5 rounded border border-[#DDDBDA] bg-[#F8F9FA] hover:bg-white hover:border-[#0176D3] hover:shadow-sm text-left transition-all flex items-center gap-2 group" data-title="New Customer Bill POS Sale Checkout F2">
+            <button onclick="App.closeAppLauncher(); App.switchTab('pos'); document.getElementById('pos-search-input').focus();" class="app-launcher-action p-2.5 rounded border border-[#DDDBDA] bg-[#F8F9FA] hover:bg-white hover:border-[#0176D3] hover:shadow-sm text-left transition-all flex items-center gap-2 group" data-title="New Customer Bill POS Sale Checkout F2 Search">
               <div class="w-7 h-7 rounded bg-[#0176D3]/10 text-[#0176D3] group-hover:bg-[#0176D3] group-hover:text-white flex items-center justify-center transition-all">
                 <i data-lucide="plus" class="w-4 h-4"></i>
               </div>
@@ -2034,6 +2034,31 @@
           Press <kbd class="px-1.5 py-0.5 rounded bg-white border border-[#DDDBDA] text-[#181818] font-bold">ESC</kbd> to close
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD SHORTCUTS HELP -->
+  <div id="keyboard-shortcuts-modal" class="hidden fixed inset-0 bg-[#000000]/60 backdrop-blur-sm z-[60] flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="keyboard-shortcuts-title">
+    <div class="bg-white w-full max-w-md rounded-xl border border-[#DDDBDA] shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-[#DDDBDA]">
+        <div>
+          <h3 id="keyboard-shortcuts-title" class="font-bold text-sm text-[#181818]">Keyboard Shortcuts</h3>
+          <p class="text-[11px] text-[#706E6B] mt-0.5">Press F1 to toggle this guide. POS function keys also work while fields are focused.</p>
+        </div>
+        <button type="button" onclick="App.toggleKeyboardShortcuts()" class="text-[#706E6B] hover:text-[#181818]" aria-label="Close keyboard shortcuts">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">F2</kbd><span class="flex-1">Search products / next POS bill</span></div>
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">F3</kbd><span class="flex-1">Focus customer phone</span></div>
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">F4</kbd><span class="flex-1">Cash checkout</span></div>
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">F6</kbd><span class="flex-1">Card checkout</span></div>
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">F7</kbd><span class="flex-1">Split checkout</span></div>
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">F8</kbd><span class="flex-1">UPI checkout</span></div>
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">Ctrl + Enter</kbd><span class="flex-1">Finalize open checkout</span></div>
+        <div class="flex items-center justify-between gap-3"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">Alt + 1-9</kbd><span class="flex-1">Switch app sections</span></div>
+        <div class="flex items-center justify-between gap-3 sm:col-span-2"><kbd class="px-2 py-1 bg-[#F8F9FA] border border-[#DDDBDA] rounded font-mono font-bold">Esc</kbd><span class="flex-1">Close dialog or clear active search</span></div>
+      </div>
+      <div class="text-[11px] text-[#706E6B]">Esc no longer clears your cart.</div>
     </div>
   </div>
 
@@ -2751,8 +2776,8 @@
   <script src="/js/sound.js?v=2.2.0"></script>
   <script src="/js/print.js?v=2.2.0"></script>
   <script src="/js/maintenance.js?v=2.4.1"></script>
-  <script src="/js/pos.js?v=2.2.1"></script>
+  <script src="/js/pos.js?v=2.2.2"></script>
   <script src="/js/auth.js?v=2.2.1"></script>
-  <script src="/js/app.js?v=2.4.6"></script>
+  <script src="/js/app.js?v=2.4.7"></script>
 </body>
 </html>

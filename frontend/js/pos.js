@@ -12,46 +12,7 @@ const POS = {
 
   init() {
     this.setupBarcodeListener();
-    this.setupKeyboardShortcuts();
     this.renderCart();
-  },
-
-  setupKeyboardShortcuts() {
-    window.addEventListener('keydown', (e) => {
-      // Do not trigger if typing inside input / textarea
-      const tag = e.target.tagName.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
-        if (e.key === 'Escape') {
-          e.target.blur();
-        }
-        return;
-      }
-
-      if (e.key === 'F2') {
-        e.preventDefault();
-        const searchInput = document.getElementById('pos-search-input');
-        if (searchInput) searchInput.focus();
-      } else if (e.key === 'F4') {
-        e.preventDefault();
-        this.openCheckoutModal('Cash');
-      } else if (e.key === 'F8') {
-        e.preventDefault();
-        this.openCheckoutModal('UPI');
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        if (this.searchQuery) {
-          if (window.App && typeof App.clearPOSSearch === 'function') {
-            App.clearPOSSearch();
-          }
-        } else if (this.activeCategory !== 'All') {
-          if (window.App && typeof App.backToCategories === 'function') {
-            App.backToCategories();
-          }
-        } else if (this.cart && this.cart.length > 0) {
-          this.clearCart();
-        }
-      }
-    });
   },
 
   setupBarcodeListener() {
