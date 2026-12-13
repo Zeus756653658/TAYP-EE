@@ -1,6 +1,6 @@
 const AdminConsole = {
   currentUser: null,
-  currentSection: 'registry',
+  currentSection: 'settings',
   infrastructureOverview: null,
   shopRegistry: null,
   databaseHealth: null,
@@ -389,7 +389,7 @@ const AdminConsole = {
   // ==================== CONSOLE DATA & SECTIONS ====================
   switchSection(section) {
     this.currentSection = section;
-    ['registry', 'settings', 'database', 'crashlogs', 'maintenance'].forEach(s => {
+    ['settings', 'database', 'crashlogs', 'maintenance'].forEach(s => {
       document.getElementById(`atab-${s}`)?.classList.toggle('hidden', s !== section);
       document.getElementById(`atab-btn-${s}`)?.classList.toggle('active', s === section);
     });
@@ -399,7 +399,6 @@ const AdminConsole = {
 
   async loadSectionData(section) {
     const loaders = {
-      registry: [['shopRegistry', '/api/system/shop-registry']],
       settings: [
         ['cloudStatus', '/api/system/cloud-status'],
         ['maintenanceStatus', '/api/system/maintenance']
@@ -427,7 +426,6 @@ const AdminConsole = {
       }
     });
 
-    if (section === 'registry') this.renderShopRegistry();
     if (section === 'settings') this.renderInfrastructureSettings();
     if (section === 'database') this.renderDatabaseHealth();
     if (section === 'crashlogs') this.renderCrashLogs();
