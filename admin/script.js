@@ -1,6 +1,10 @@
 const AdminConsole = {
   currentUser: null,
-  currentSection: 'users',
+  currentSection: 'registry',
+  infrastructureOverview: null,
+  shopRegistry: null,
+  databaseHealth: null,
+  crashLogs: [],
   usersList: [],
   productsList: [],
   customersList: [],
@@ -104,10 +108,34 @@ const AdminConsole = {
   async init() {
     this.showBootLoader();
     const fallback = setTimeout(() => this.hideBootLoader(), 15000);
+    window.addEventListener('error', (event) => this.captureBrowserCrash({
+      message: event.message || 'Unknown browser error',
+      source: 'browser-window',
+      url: event.filename || location.href,
+      line: event.lineno,
+      column: event.colno,
+      stack: event.error?.stack || ''
+    }));
+    window.addEventListener('unhandledrejection', (event) => this.captureBrowserCrash({
+      message: event.reason?.message || String(event.reason || 'Unhandled promise rejection'),
+      source: 'browser-promise',
+      url: location.href,
+      stack: event.reason?.stack || ''
+    }));
     if (window.lucide) window.lucide.createIcons();
     await this.checkAuth();
     clearTimeout(fallback);
     this.hideBootLoader();
+  },
+
+  async captureBrowserCrash(payload) {
+    try {
+      await this.apiFetchJson('/api/system/browser-crash', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (_) {}
   },
 
   async checkAuth() {
@@ -281,7 +309,7 @@ const AdminConsole = {
   // ==================== CONSOLE DATA & SECTIONS ====================
   switchSection(section) {
     this.currentSection = section;
-    ['users', 'catalog', 'security', 'cloud', 'logs'].forEach(s => {
+    ['registry', 'settings', 'database', 'crashlogs', 'maintenance'].forEach(s => {
       document.getElementById(`atab-${s}`)?.classList.toggle('hidden', s !== section);
       document.getElementById(`atab-btn-${s}`)?.classList.toggle('active', s === section);
     });
@@ -291,22 +319,16 @@ const AdminConsole = {
 
   async loadSectionData(section) {
     const loaders = {
-      security: [
-        ['maintenanceStatus', '/api/system/maintenance'],
-        ['logsList', '/api/system/logs?limit=100']
-      ],
-      cloud: [
+      registry: [['shopRegistry', '/api/system/shop-registry']],
+      settings: [
         ['cloudStatus', '/api/system/cloud-status'],
+        ['maintenanceStatus', '/api/system/maintenance']
+      ],
+      database: [['databaseHealth', '/api/system/database-health']],
+      crashlogs: [['crashLogs', '/api/system/crash-logs?limit=200']],
+      maintenance: [
+        ['maintenanceStatus', '/api/system/maintenance'],
         ['backupsList', '/api/system/backups']
-      ],
-      logs: [
-        ['logsList', '/api/system/logs?limit=200']
-      ],
-      users: [
-        ['usersList', '/api/auth/users']
-      ],
-      catalog: [
-        ['productsList', '/api/products']
       ]
     };
 
@@ -325,14 +347,11 @@ const AdminConsole = {
       }
     });
 
-    if (section === 'users') this.renderUsers();
-    if (section === 'catalog') {
-      this.populateCategoryFilters();
-      this.renderCatalog();
-    }
-    if (section === 'logs') this.renderLogs();
-    if (section === 'cloud') this.renderBackups(Array.isArray(this.backupsList) ? this.backupsList : []);
-    if (section === 'security') this.renderLogs();
+    if (section === 'registry') this.renderShopRegistry();
+    if (section === 'settings') this.renderInfrastructureSettings();
+    if (section === 'database') this.renderDatabaseHealth();
+    if (section === 'crashlogs') this.renderCrashLogs();
+    if (section === 'maintenance') this.renderMaintenanceStatus();
     if (window.lucide) window.lucide.createIcons();
   },
 
@@ -376,54 +395,37 @@ const AdminConsole = {
   async loadOverview() {
     this.showBootLoader();
     try {
-      const [ovRes, usersRes, prodRes] = await Promise.all([
-        this.apiFetch('/api/system/admin-overview'),
-        this.apiFetch('/api/auth/users'),
-        this.apiFetch('/api/products')
-      ]);
+      const data = await this.apiFetchJson('/api/system/infrastructure-overview');
+      this.infrastructureOverview = data;
 
-      if (ovRes.status === 401 || ovRes.status === 403) {
-        this.showForbidden();
-        return;
-      }
+      const identity = data.identity || {};
+      document.getElementById('kpi-shop-model').textContent = identity.model_code || 'Not configured';
+      document.getElementById('kpi-shop-id').textContent = `${identity.shop_id || 'SHOP'} • ${identity.shop_name || ''}`;
+      document.getElementById('kpi-app-version').textContent = identity.app_version || 'Unknown';
+      document.getElementById('kpi-app-build').textContent = `Build ${identity.app_build || 'Unknown'} • ${identity.stage || ''}`;
 
-      const ov = await ovRes.json();
-      this.usersList = await usersRes.json();
-      this.productsList = prodRes.ok ? await prodRes.json() : [];
-      this.logsList = ov.recent_logs || [];
+      const db = data.database || {};
+      document.getElementById('kpi-db-status').innerHTML = db.status === 'healthy'
+        ? '<span class="text-[#2E844A]">Healthy</span>'
+        : db.status === 'critical'
+          ? '<span class="text-[#EA001E]">Critical</span>'
+          : '<span class="text-[#DD7A00]">Warning</span>';
+      document.getElementById('kpi-db-sub').textContent = `${db.data_size_mb || 0} MB • ${db.file_count || 0} data files`;
 
-      // KPIs
-      const cloudOk = ov.cloud?.is_connected;
-      document.getElementById('kpi-cloud-status').innerHTML = cloudOk
-        ? '<span class="text-[#2E844A]">● Connected</span>'
-        : '<span class="text-[#EA001E]">● Offline</span>';
-      document.getElementById('kpi-cloud-sub').textContent = cloudOk ? 'Supabase sync active' : 'Local JSON mode';
+      const cloudConnected = Boolean(data.cloud?.is_connected);
+      const inMaintenance = Boolean(data.maintenance?.in_maintenance);
+      document.getElementById('kpi-cloud-maint-status').innerHTML = cloudConnected
+        ? '<span class="text-[#2E844A]">Cloud Connected</span>'
+        : '<span class="text-[#EA001E]">Cloud Offline</span>';
+      document.getElementById('kpi-cloud-maint-sub').textContent = inMaintenance ? 'Maintenance lock active' : 'Maintenance status: Normal';
 
-      const us = ov.users_summary || {};
-      document.getElementById('kpi-users-count').textContent = `${us.active || 0} / ${us.total || 0} Active`;
-      document.getElementById('kpi-users-sub').textContent = `${us.admins || 0} Admin • ${us.managers || 0} Mgr • ${us.cashiers || 0} Cashier`;
-
-      const st = ov.stats || {};
-      const cnt = ov.counts || {};
-      document.getElementById('kpi-today-sales').textContent = `₹${Number(st.today_sales || 0).toLocaleString('en-IN')}`;
-      document.getElementById('kpi-catalog-sub').textContent = `${cnt.products || 0} items • ${cnt.bills || 0} bills • ${cnt.customers || 0} clients`;
-
-      const maint = ov.maintenance || {};
-      document.getElementById('kpi-maint-status').innerHTML = maint.in_maintenance
-        ? '<span class="text-[#EA001E]">Locked</span>'
-        : '<span class="text-[#2E844A]">Online</span>';
-      document.getElementById('kpi-maint-sub').textContent = `${ov.version?.version || 'v2.0.0.000 BETA'} • ${maint.next_window_label || 'IST Schedule'}`;
-
-      // Toggles
-      document.getElementById('toggle-closed-beta').checked = Boolean(ov.auth_config?.closed_beta_lock);
-      document.getElementById('toggle-auth-enabled').checked = ov.auth_config?.auth_enabled !== false;
-
-      this.renderUsers();
-      this.populateCategoryFilters();
-      this.renderCatalog();
-      this.renderBackups(ov.backups || []);
-      this.renderLogs();
-      await this.loadOperationalData();
+      this.databaseHealth = db;
+      this.shopRegistry = await this.apiFetchJson('/api/system/shop-registry').catch(() => null);
+      this.crashLogs = data.crash?.latest || [];
+      this.renderShopRegistry();
+      this.renderDatabaseHealth();
+      this.renderCrashLogs();
+      this.renderMaintenanceStatus();
       await this.loadSectionData(this.currentSection);
       if (window.lucide) window.lucide.createIcons();
     } catch (e) {
@@ -431,6 +433,130 @@ const AdminConsole = {
     } finally {
       setTimeout(() => this.hideBootLoader(), 300);
     }
+  },
+
+  renderShopRegistry() {
+    const target = document.getElementById('shop-registry-list');
+    if (!target) return;
+    const current = this.shopRegistry?.current || this.infrastructureOverview?.identity || {};
+    const shops = this.shopRegistry?.shops || [current];
+    target.innerHTML = shops.map(shop => `
+      <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-bold text-[#181818]">${shop.shop_name || 'Unnamed Shop'} <span class="font-mono text-[10px] text-[#0176D3]">${shop.shop_id || ''}</span></div>
+          <div class="text-[11px] text-[#706E6B]">${shop.model_code || ''} • ${shop.app_version || ''} • ${shop.app_build || ''}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded border text-[10px] font-bold ${shop.is_current ? 'bg-[#EBF5EE] text-[#2E844A] border-[#A3D9B5]' : 'bg-[#F3F3F3] text-[#706E6B] border-[#DDDBDA]'}">${shop.is_current ? 'Current Instance' : shop.environment || 'registered'}</span>
+      </div>
+    `).join('');
+
+    document.getElementById('registry-shop-id').value = current.shop_id || 'SHOP-001';
+    document.getElementById('registry-shop-name').value = current.shop_name || '';
+    document.getElementById('registry-model-code').value = current.model_code || '';
+    document.getElementById('registry-environment').value = current.environment || 'production';
+  },
+
+  async saveShopRegistry() {
+    try {
+      const res = await this.apiFetchJson('/api/system/shop-registry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shop_id: document.getElementById('registry-shop-id').value.trim(),
+          shop_name: document.getElementById('registry-shop-name').value.trim(),
+          model_code: document.getElementById('registry-model-code').value.trim(),
+          environment: document.getElementById('registry-environment').value
+        })
+      });
+      this.showToast(`Shop registry saved via ${res.storage || 'server'} storage.`);
+      await this.loadOverview();
+    } catch (e) {
+      this.showToast(e.message, true);
+    }
+  },
+
+  renderInfrastructureSettings() {
+    const overview = this.infrastructureOverview || {};
+    const identity = overview.identity || {};
+    document.getElementById('setting-app-name').value = identity.app_name || '';
+    document.getElementById('setting-app-version').value = identity.app_version || '';
+    document.getElementById('setting-cloud-url').value = overview.cloud?.supabase_url || '';
+  },
+
+  async saveInfrastructureSettings() {
+    const appName = document.getElementById('setting-app-name').value.trim();
+    const appVersion = document.getElementById('setting-app-version').value.trim();
+    if (!appName || !appVersion) return this.showToast('App name and version are required.', true);
+    try {
+      const res = await this.apiFetchJson('/api/system/update-app-identity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app_name: appName, app_version: appVersion })
+      });
+      this.showToast(res.message || 'App identity saved.');
+      await this.loadOverview();
+    } catch (e) {
+      this.showToast(e.message, true);
+    }
+  },
+
+  async saveCloudSettings() {
+    const url = document.getElementById('setting-cloud-url').value.trim();
+    const key = document.getElementById('setting-cloud-key').value.trim();
+    if (!url) return this.showToast('Supabase URL is required.', true);
+    try {
+      const res = await this.apiFetchJson('/api/system/cloud-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ supabase_url: url, supabase_key: key })
+      });
+      this.showToast(res.is_connected ? 'Cloud connection verified and saved.' : (res.message || 'Cloud settings saved.'), !res.is_connected);
+      await this.loadOverview();
+    } catch (e) {
+      this.showToast(e.message, true);
+    }
+  },
+
+  renderDatabaseHealth() {
+    const db = this.databaseHealth || this.infrastructureOverview?.database || {};
+    const status = db.status || 'healthy';
+    document.getElementById('db-health-status').innerHTML = status === 'healthy'
+      ? '<span class="text-[#2E844A]">Healthy</span>'
+      : status === 'critical'
+        ? '<span class="text-[#EA001E]">Critical Overflow</span>'
+        : '<span class="text-[#DD7A00]">Warning</span>';
+    document.getElementById('db-health-size').textContent = `${db.data_size_mb || 0} MB`;
+    document.getElementById('db-backup-count').textContent = `${db.backup_count || 0}`;
+
+    const tbody = document.getElementById('db-health-tbody');
+    if (!tbody) return;
+    const files = db.files || [];
+    tbody.innerHTML = files.length ? files.map(file => `
+      <tr><td class="px-4 py-2 font-mono text-[#0176D3]">${file.file}</td><td class="px-4 py-2">${file.size_kb} KB</td><td class="px-4 py-2 font-mono">${file.record_count >= 0 ? file.record_count : 'Unreadable'}</td></tr>
+    `).join('') : '<tr><td colspan="3" class="py-6 text-center text-[#706E6B]">No JSON data files found.</td></tr>';
+  },
+
+  renderCrashLogs() {
+    const tbody = document.getElementById('crash-log-tbody');
+    if (!tbody) return;
+    const query = (document.getElementById('crash-log-filter')?.value || '').toLowerCase();
+    const filtered = (this.crashLogs || []).filter(log => !query || JSON.stringify(log).toLowerCase().includes(query));
+    tbody.innerHTML = filtered.length ? filtered.map(log => `
+      <tr>
+        <td class="px-4 py-2 whitespace-nowrap text-[#706E6B] font-mono">${log.timestamp || ''}</td>
+        <td class="px-4 py-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${log.source === 'backend' ? 'bg-[#FDF3F2] text-[#EA001E]' : 'bg-[#EBF7FE] text-[#0176D3]'}">${log.source || 'unknown'}</span></td>
+        <td class="px-4 py-2 text-[#181818]">${log.error_type || 'Error'} • ${log.message || ''}</td>
+        <td class="px-4 py-2 font-mono text-[11px] text-[#706E6B]">${log.path || '-'}</td>
+      </tr>
+    `).join('') : '<tr><td colspan="4" class="py-6 text-center text-[#706E6B]">No crash logs found.</td></tr>';
+  },
+
+  renderMaintenanceStatus() {
+    const maintenance = this.infrastructureOverview?.maintenance || this.maintenanceStatus || {};
+    const text = document.getElementById('maintenance-status-text');
+    if (text) text.textContent = maintenance.in_maintenance
+      ? `Maintenance lock active • ${maintenance.reason || ''}`
+      : 'System is currently operating normally.';
   },
 
   renderUsers() {

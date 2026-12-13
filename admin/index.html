@@ -21,6 +21,161 @@
     </div>
   </div>
 
+  <!-- INFRASTRUCTURE: SHOP REGISTRY -->
+  <section id="atab-registry" class="space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="lg:col-span-2 bg-white border border-[#DDDBDA] rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#DDDBDA] bg-[#F8FAFC]">
+          <h2 class="text-xs font-extrabold uppercase text-[#181818]">Registered Shop Instances</h2>
+          <p class="text-[11px] text-[#706E6B] mt-0.5">One shop model code and isolated database per deployed instance.</p>
+        </div>
+        <div id="shop-registry-list" class="divide-y divide-[#F3F3F3]">
+          <div class="py-8 text-center text-xs text-[#706E6B]">Loading registry...</div>
+        </div>
+      </div>
+
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+        <h3 class="text-xs font-extrabold uppercase text-[#181818]">Current Instance Identity</h3>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Shop ID</label>
+          <input id="registry-shop-id" type="text" class="w-full slds-input px-3 py-2 text-xs font-mono">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Shop Name</label>
+          <input id="registry-shop-name" type="text" class="w-full slds-input px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Model Code</label>
+          <input id="registry-model-code" type="text" class="w-full slds-input px-3 py-2 text-xs font-mono">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Environment</label>
+          <select id="registry-environment" class="w-full slds-input px-3 py-2 text-xs">
+            <option value="production">Production</option>
+            <option value="staging">Staging</option>
+            <option value="development">Development</option>
+          </select>
+        </div>
+        <button onclick="AdminConsole.saveShopRegistry()" class="w-full px-3 py-2 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold">
+          Save Instance Identity
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- INFRASTRUCTURE: WEBSITE & BACKEND SETTINGS -->
+  <section id="atab-settings" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+      <h3 class="text-xs font-extrabold uppercase text-[#181818]">Application Identity</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">App Name</label>
+          <input id="setting-app-name" type="text" class="w-full slds-input px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">App Version</label>
+          <input id="setting-app-version" type="text" class="w-full slds-input px-3 py-2 text-xs font-mono">
+        </div>
+      </div>
+      <button onclick="AdminConsole.saveInfrastructureSettings()" class="px-3.5 py-2 rounded bg-[#0176D3] text-white text-xs font-bold">Save App Identity</button>
+    </div>
+
+    <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+      <h3 class="text-xs font-extrabold uppercase text-[#181818]">Cloud / Supabase</h3>
+      <div class="text-xs text-[#706E6B]">Secret keys are masked. Test connection before saving credentials.</div>
+      <div>
+        <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Supabase URL</label>
+        <input id="setting-cloud-url" type="text" class="w-full slds-input px-3 py-2 text-xs font-mono" placeholder="https://project.supabase.co">
+      </div>
+      <div>
+        <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Supabase API Key</label>
+        <input id="setting-cloud-key" type="password" class="w-full slds-input px-3 py-2 text-xs font-mono" placeholder="Leave blank to keep existing key">
+      </div>
+      <button onclick="AdminConsole.saveCloudSettings()" class="px-3.5 py-2 rounded bg-[#2E844A] text-white text-xs font-bold">Test &amp; Save Cloud</button>
+    </div>
+  </section>
+
+  <!-- INFRASTRUCTURE: DATABASE HEALTH -->
+  <section id="atab-database" class="hidden space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
+        <div class="text-[10px] font-bold uppercase text-[#706E6B]">Storage Status</div>
+        <div id="db-health-status" class="text-lg font-extrabold mt-1">Checking...</div>
+      </div>
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
+        <div class="text-[10px] font-bold uppercase text-[#706E6B]">JSON Data Size</div>
+        <div id="db-health-size" class="text-lg font-extrabold mt-1">0 MB</div>
+      </div>
+      <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
+        <div class="text-[10px] font-bold uppercase text-[#706E6B]">Backups</div>
+        <div id="db-backup-count" class="text-lg font-extrabold mt-1">0</div>
+      </div>
+    </div>
+    <div class="bg-white border border-[#DDDBDA] rounded-lg shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-[#DDDBDA] bg-[#F8FAFC]">
+        <h3 class="text-xs font-extrabold uppercase text-[#181818]">Data File Storage</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead class="bg-[#F3F3F3] text-[10px] uppercase text-[#706E6B]">
+            <tr><th class="px-4 py-2">File</th><th class="px-4 py-2">Size</th><th class="px-4 py-2">Records</th></tr>
+          </thead>
+          <tbody id="db-health-tbody" class="text-xs divide-y divide-[#F3F3F3]">
+            <tr><td colspan="3" class="py-6 text-center text-[#706E6B]">Loading database health...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- INFRASTRUCTURE: CRASH LOGS -->
+  <section id="atab-crashlogs" class="hidden bg-white border border-[#DDDBDA] rounded-lg shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-[#DDDBDA] flex items-center justify-between bg-[#F8FAFC]">
+      <h3 class="text-xs font-extrabold uppercase text-[#181818]">Web Crash &amp; Error Logs</h3>
+      <input id="crash-log-filter" type="text" oninput="AdminConsole.renderCrashLogs()" placeholder="Filter logs..." class="slds-input px-2.5 py-1 text-xs w-64">
+    </div>
+    <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
+      <table class="w-full text-left">
+        <thead class="sticky top-0 bg-[#F3F3F3] text-[10px] uppercase text-[#706E6B]">
+          <tr><th class="px-4 py-2">Time</th><th class="px-4 py-2">Source</th><th class="px-4 py-2">Error</th><th class="px-4 py-2">Path</th></tr>
+        </thead>
+        <tbody id="crash-log-tbody" class="text-xs divide-y divide-[#F3F3F3]">
+          <tr><td colspan="4" class="py-6 text-center text-[#706E6B]">Loading crash logs...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- INFRASTRUCTURE: MAINTENANCE -->
+  <section id="atab-maintenance" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+      <h3 class="text-xs font-extrabold uppercase text-[#181818]">Maintenance Lock</h3>
+      <p id="maintenance-status-text" class="text-xs text-[#706E6B]">Checking maintenance status...</p>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Duration</label>
+          <input id="infra-maint-duration" type="number" min="1" max="1440" value="30" class="w-full slds-input px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold uppercase text-[#706E6B] block mb-1">Reason</label>
+          <input id="infra-maint-reason" type="text" value="Infrastructure update" class="w-full slds-input px-3 py-2 text-xs">
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="AdminConsole.toggleMaintenance(true)" class="px-3.5 py-2 rounded bg-[#EA001E] text-white text-xs font-bold">Activate Lock</button>
+        <button onclick="AdminConsole.toggleMaintenance(false)" class="px-3.5 py-2 rounded bg-[#2E844A] text-white text-xs font-bold">Unlock</button>
+      </div>
+    </div>
+    <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm space-y-3">
+      <h3 class="text-xs font-extrabold uppercase text-[#181818]">Cloud Backup</h3>
+      <p class="text-xs text-[#706E6B]">Run infrastructure backup and cloud sync without exposing business records in the UI.</p>
+      <div class="flex flex-wrap gap-2">
+        <button id="admin-sync-btn" onclick="AdminConsole.syncToCloud()" class="px-3.5 py-2 rounded bg-[#0176D3] text-white text-xs font-bold">Sync to Cloud</button>
+        <a href="/api/system/download-backup-zip" class="px-3.5 py-2 rounded bg-[#2E844A] text-white text-xs font-bold">Download Backup ZIP</a>
+      </div>
+    </div>
+  </section>
+
   <div id="admin-section-loader" class="hidden fixed inset-x-0 bottom-0 top-[48px] z-[80] bg-[#F3F3F3]/70 backdrop-blur-[1px] items-start justify-center pt-24" role="status" aria-live="polite">
     <div class="admin-section-loader-card">
       <div class="admin-loader-spinner small" aria-hidden="true"></div>
@@ -147,60 +302,68 @@
 
     <!-- TOP KPI CARDS -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-      <!-- Cloud DB KPI -->
+      <!-- Shop Model KPI -->
       <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Supabase Cloud DB</span>
-          <i data-lucide="cloud" class="w-4 h-4 text-[#0176D3]"></i>
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Shop Model</span>
+          <i data-lucide="server" class="w-4 h-4 text-[#0176D3]"></i>
         </div>
-        <div id="kpi-cloud-status" class="text-lg font-extrabold text-[#181818] mt-1">Checking...</div>
-        <div id="kpi-cloud-sub" class="text-[11px] text-[#706E6B] mt-0.5">Cloud persistence status</div>
+        <div id="kpi-shop-model" class="text-lg font-extrabold text-[#181818] mt-1">Checking...</div>
+        <div id="kpi-shop-id" class="text-[11px] text-[#706E6B] mt-0.5">Shop identity</div>
       </div>
 
-      <!-- Registered Users KPI -->
+      <!-- App Version KPI -->
       <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-bold uppercase text-[#706E6B]">System Accounts</span>
-          <i data-lucide="users" class="w-4 h-4 text-[#2E844A]"></i>
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">App Version</span>
+          <i data-lucide="badge-check" class="w-4 h-4 text-[#2E844A]"></i>
         </div>
-        <div id="kpi-users-count" class="text-lg font-extrabold text-[#181818] mt-1">0</div>
-        <div id="kpi-users-sub" class="text-[11px] text-[#706E6B] mt-0.5">Admins • Managers • Cashiers</div>
+        <div id="kpi-app-version" class="text-lg font-extrabold text-[#181818] mt-1">Checking...</div>
+        <div id="kpi-app-build" class="text-[11px] text-[#706E6B] mt-0.5">Build code</div>
       </div>
 
-      <!-- Business Snapshot KPI -->
+      <!-- Database Health KPI -->
       <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Today's Sales &amp; Catalog</span>
-          <i data-lucide="indian-rupee" class="w-4 h-4 text-[#DD7A00]"></i>
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Database &amp; Storage</span>
+          <i data-lucide="database" class="w-4 h-4 text-[#DD7A00]"></i>
         </div>
-        <div id="kpi-today-sales" class="text-lg font-extrabold text-[#181818] mt-1">₹0</div>
-        <div id="kpi-catalog-sub" class="text-[11px] text-[#706E6B] mt-0.5">0 products • 0 bills</div>
+        <div id="kpi-db-status" class="text-lg font-extrabold text-[#181818] mt-1">Checking...</div>
+        <div id="kpi-db-sub" class="text-[11px] text-[#706E6B] mt-0.5">Local storage health</div>
       </div>
 
-      <!-- Maintenance & Beta KPI -->
+      <!-- Cloud/Maintenance KPI -->
       <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Maintenance &amp; Stage</span>
+          <span class="text-[10px] font-bold uppercase text-[#706E6B]">Cloud &amp; Maintenance</span>
           <i data-lucide="shield" class="w-4 h-4 text-[#FE9339]"></i>
         </div>
-        <div id="kpi-maint-status" class="text-lg font-extrabold text-[#181818] mt-1">Active</div>
-        <div id="kpi-maint-sub" class="text-[11px] text-[#706E6B] mt-0.5">v2.0.0.000 BETA • IST Windows</div>
+        <div id="kpi-cloud-maint-status" class="text-lg font-extrabold text-[#181818] mt-1">Checking...</div>
+        <div id="kpi-cloud-maint-sub" class="text-[11px] text-[#706E6B] mt-0.5">Infrastructure status</div>
       </div>
     </section>
 
     <!-- SUB-TAB NAVIGATION -->
     <div class="flex items-center gap-2 overflow-x-auto pb-1">
-      <button id="atab-btn-users" onclick="AdminConsole.switchSection('users')" class="admin-tab-btn active px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
-        <i data-lucide="users" class="w-3.5 h-3.5"></i>
-        <span>Users &amp; Closed Beta</span>
+      <button id="atab-btn-registry" onclick="AdminConsole.switchSection('registry')" class="admin-tab-btn active px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="server-cog" class="w-3.5 h-3.5"></i>
+        <span>Shop Registry</span>
       </button>
-      <button id="atab-btn-catalog" onclick="AdminConsole.switchSection('catalog')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
-        <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
-        <span>Services &amp; Price Rate</span>
+      <button id="atab-btn-settings" onclick="AdminConsole.switchSection('settings')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+        <span>Website &amp; Backend Settings</span>
       </button>
-      <button id="atab-btn-security" onclick="AdminConsole.switchSection('security')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
-        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
-        <span>Maintenance &amp; Security</span>
+      <button id="atab-btn-database" onclick="AdminConsole.switchSection('database')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="database" class="w-3.5 h-3.5"></i>
+        <span>Database &amp; Overflow</span>
+      </button>
+      <button id="atab-btn-crashlogs" onclick="AdminConsole.switchSection('crashlogs')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="bug" class="w-3.5 h-3.5"></i>
+        <span>Crash &amp; Error Logs</span>
+      </button>
+      <button id="atab-btn-maintenance" onclick="AdminConsole.switchSection('maintenance')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+        <span>Maintenance</span>
       </button>
       <button id="atab-btn-cloud" onclick="AdminConsole.switchSection('cloud')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
         <i data-lucide="database" class="w-3.5 h-3.5"></i>
@@ -213,7 +376,7 @@
     </div>
 
     <!-- SECTION 1: USERS & CLOSED BETA -->
-    <section id="atab-users" class="space-y-4">
+    <section id="atab-users" class="hidden space-y-4">
       <!-- Closed Beta & Auth Toggles -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm flex items-center justify-between gap-4">
@@ -540,6 +703,6 @@
     </div>
   </div>
 
-  <script src="/admin/script.js?v=1.1.0"></script>
+  <script src="/admin/script.js?v=1.2.0"></script>
 </body>
 </html>

@@ -1,5 +1,8 @@
 import os
 import hmac
+import shutil
+import traceback
+from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -7,13 +10,17 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 from backend.config import (
     BACKUP_DIR, 
+    DATA_DIR,
     APP_VERSION, 
     APP_VERSION_STAGE, 
     APP_BUILD, 
     APP_NAME, 
+    SHOP_ID,
+    SHOP_NAME,
+    SHOP_MODEL_CODE,
     update_env_file
 )
-from backend.database import load_json, log_activity
+from backend.database import load_json, save_json, log_activity, log_crash
 from backend.cloud_db import (
     get_cloud_config, 
     save_cloud_config, 
@@ -68,9 +75,14 @@ def get_cloud_status():
     return conf
 
 @router.post("/cloud-config")
-def update_cloud_config(cfg: CloudConfigSchema):
+def update_cloud_config(cfg: CloudConfigSchema, request: Request):
     """Saves Supabase Cloud URL and Key, testing connection immediately."""
-    result = save_cloud_config(cfg.supabase_url, cfg.supabase_key)
+    _require_admin(request)
+    key = cfg.supabase_key.strip()
+    if not key:
+        existing = dict(get_cloud_config())
+        key = os.getenv("SUPABASE_KEY", "").strip()
+    result = save_cloud_config(cfg.supabase_url, key)
     log_activity("CLOUD_CONFIG_UPDATE", f"Updated Supabase connection settings. Connected: {result.get('is_connected')}")
     return result
 
@@ -338,3 +350,226 @@ def update_admin_settings(payload: AdminSettingsSchema, request: Request):
     log_activity("ADMIN_SETTINGS", f"Updated Admin Console settings: {existing}", user=current.get("username"))
 
     return {"status": "success", "settings": existing}
+
+
+class ShopRegistrySchema(BaseModel):
+    shop_id: Optional[str] = None
+    shop_name: Optional[str] = None
+    model_code: Optional[str] = None
+    app_version: Optional[str] = None
+    app_build: Optional[str] = None
+    environment: Optional[str] = "production"
+    database_ref: Optional[str] = None
+
+
+class BrowserCrashSchema(BaseModel):
+    message: str
+    source: Optional[str] = "browser"
+    url: Optional[str] = ""
+    line: Optional[int] = None
+    column: Optional[int] = None
+    stack: Optional[str] = ""
+
+
+class AppIdentitySchema(BaseModel):
+    app_name: str
+    app_version: str
+    app_build: Optional[str] = None
+
+
+@router.post("/update-app-identity")
+def update_app_identity(payload: AppIdentitySchema, request: Request):
+    current = _require_admin(request)
+    app_name = payload.app_name.strip()
+    app_version = payload.app_version.strip()
+    if not app_name or not app_version:
+        raise HTTPException(status_code=400, detail="App name and version are required.")
+    env_updates = {
+        "APP_NAME": app_name,
+        "APP_VERSION": app_version
+    }
+    if payload.app_build:
+        env_updates["APP_BUILD"] = payload.app_build.strip()
+    update_env_file(env_updates)
+    identity = {
+        "app_name": app_name,
+        "app_version": app_version,
+        "app_build": payload.app_build.strip() if payload.app_build else APP_BUILD,
+        "stage": APP_VERSION_STAGE,
+        "updated_at": datetime.now().isoformat()
+    }
+    cloud_save_setting("app_identity", identity)
+    save_json("app_identity", identity, skip_cloud=True)
+    log_activity("APP_IDENTITY_UPDATE", f"Updated app identity to {app_version}", user=current.get("username"))
+    return {"status": "success", "message": "App identity saved.", "identity": identity}
+
+
+@router.get("/shop-registry")
+def get_shop_registry(request: Request):
+    _require_admin(request)
+    saved = cloud_fetch_setting("shop_registry")
+    entries = saved if isinstance(saved, list) else []
+    current = {
+        "shop_id": SHOP_ID,
+        "shop_name": SHOP_NAME,
+        "model_code": SHOP_MODEL_CODE,
+        "app_name": APP_NAME,
+        "app_version": APP_VERSION,
+        "app_build": APP_BUILD,
+        "stage": APP_VERSION_STAGE,
+        "environment": os.getenv("APP_ENVIRONMENT", "production"),
+        "database_ref": os.getenv("SUPABASE_PROJECT_REF", os.getenv("SUPABASE_URL", "")),
+        "is_current": True
+    }
+    if not any(str(e.get("shop_id")) == SHOP_ID for e in entries if isinstance(e, dict)):
+        entries = [current] + entries
+    else:
+        entries = [
+            current if str(e.get("shop_id")) == SHOP_ID else e
+            for e in entries if isinstance(e, dict)
+        ]
+    return {"current": current, "shops": entries}
+
+
+@router.post("/shop-registry")
+def update_shop_registry(payload: ShopRegistrySchema, request: Request):
+    current = _require_admin(request)
+    shop_id = (payload.shop_id or SHOP_ID).strip()
+    entry = {
+        "shop_id": shop_id,
+        "shop_name": (payload.shop_name or SHOP_NAME).strip(),
+        "model_code": (payload.model_code or SHOP_MODEL_CODE).strip(),
+        "app_name": APP_NAME,
+        "app_version": (payload.app_version or APP_VERSION).strip(),
+        "app_build": (payload.app_build or APP_BUILD).strip(),
+        "stage": APP_VERSION_STAGE,
+        "environment": (payload.environment or "production").strip(),
+        "database_ref": (payload.database_ref or os.getenv("SUPABASE_PROJECT_REF", os.getenv("SUPABASE_URL", ""))).strip(),
+        "is_current": shop_id == SHOP_ID,
+        "updated_at": datetime.now().isoformat()
+    }
+    saved = cloud_fetch_setting("shop_registry")
+    entries = [e for e in saved if isinstance(e, dict)] if isinstance(saved, list) else []
+    entries = [e for e in entries if str(e.get("shop_id")) != shop_id]
+    entries.insert(0, entry)
+    if cloud_save_setting("shop_registry", entries):
+        save_json("shop_registry", entries, skip_cloud=True)
+        storage = "cloud"
+    else:
+        save_json("shop_registry", entries)
+        storage = "local"
+    log_activity("SHOP_REGISTRY_UPDATE", f"Updated shop registry for {shop_id}", user=current.get("username"))
+    return {"status": "success", "storage": storage, "entry": entry}
+
+
+@router.get("/database-health")
+def get_database_health(request: Request):
+    _require_admin(request)
+    json_files = []
+    total_bytes = 0
+    for path in sorted(DATA_DIR.glob("*.json")):
+        try:
+            size = path.stat().st_size
+            total_bytes += size
+            record_count = 0
+            try:
+                value = load_json(path.name)
+                if isinstance(value, list):
+                    record_count = len(value)
+                elif isinstance(value, dict):
+                    record_count = len(value)
+            except Exception:
+                record_count = -1
+            json_files.append({
+                "file": path.name,
+                "size_kb": round(size / 1024, 2),
+                "record_count": record_count
+            })
+        except Exception:
+            continue
+
+    backup_files = []
+    backup_bytes = 0
+    newest_backup = None
+    if BACKUP_DIR.exists():
+        for path in sorted(BACKUP_DIR.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True):
+            stat = path.stat()
+            backup_bytes += stat.st_size
+            item = {
+                "filename": path.name,
+                "size_kb": round(stat.st_size / 1024, 2),
+                "created_at": datetime.fromtimestamp(stat.st_mtime).isoformat()
+            }
+            backup_files.append(item)
+            if newest_backup is None:
+                newest_backup = item
+
+    total_mb = total_bytes / (1024 * 1024)
+    warning_mb = float(os.getenv("DATABASE_WARNING_MB", "100"))
+    critical_mb = float(os.getenv("DATABASE_CRITICAL_MB", "500"))
+    status = "healthy"
+    if total_mb >= critical_mb:
+        status = "critical"
+    elif total_mb >= warning_mb:
+        status = "warning"
+
+    return {
+        "status": status,
+        "data_size_mb": round(total_mb, 3),
+        "warning_mb": warning_mb,
+        "critical_mb": critical_mb,
+        "file_count": len(json_files),
+        "files": json_files,
+        "backup_count": len(backup_files),
+        "backup_size_mb": round(backup_bytes / (1024 * 1024), 3),
+        "latest_backup": newest_backup,
+        "cache_mode": "local_json_plus_supabase"
+    }
+
+
+@router.get("/crash-logs")
+def get_crash_logs(request: Request, limit: int = 100):
+    _require_admin(request)
+    logs = load_json("crash_log", [])
+    if not isinstance(logs, list):
+        logs = []
+    return logs[:max(1, min(limit, 500))]
+
+
+@router.post("/browser-crash")
+def record_browser_crash(payload: BrowserCrashSchema, request: Request):
+    current = _require_admin(request)
+    entry = log_crash(
+        error_type="BrowserException",
+        message=payload.message,
+        path=payload.url or "",
+        method="CLIENT",
+        source=payload.source or "browser",
+        traceback_text=payload.stack or "",
+        status_code=599,
+        context={"line": payload.line, "column": payload.column}
+    )
+    return {"status": "success", "entry": entry}
+
+
+@router.get("/infrastructure-overview")
+def get_infrastructure_overview(request: Request):
+    _require_admin(request)
+    cloud = dict(get_cloud_config())
+    cloud["supabase_key"] = ""
+    health = get_database_health(request)
+    crash_logs = load_json("crash_log", [])
+    if not isinstance(crash_logs, list):
+        crash_logs = []
+    registry = get_shop_registry(request)
+    return {
+        "identity": registry["current"],
+        "cloud": cloud,
+        "database": health,
+        "maintenance": check_maintenance_status(),
+        "crash": {
+            "count": len(crash_logs),
+            "latest": crash_logs[:10]
+        },
+        "version": get_system_version_info()
+    }

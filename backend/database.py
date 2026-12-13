@@ -155,6 +155,29 @@ def log_activity(action: str, details: str, user: str = "Admin") -> None:
     logs.insert(0, entry)
     save_json("activity_log", logs[:500])
 
+
+def log_crash(error_type: str, message: str, path: str = "", method: str = "INTERNAL",
+              source: str = "backend", traceback_text: str = "", status_code: int = 500,
+              context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    logs = load_json("crash_log", [])
+    if not isinstance(logs, list):
+        logs = []
+    entry = {
+        "timestamp": datetime.now().isoformat(),
+        "source": source,
+        "method": method,
+        "path": path,
+        "status_code": status_code,
+        "error_type": error_type,
+        "message": str(message)[:4000],
+        "traceback": str(traceback_text)[:12000],
+        "context": context or {}
+    }
+    logs.insert(0, entry)
+    save_json("crash_log", logs[:500])
+    log_activity("WEB_CRASH", f"{source} {status_code}: {error_type} — {path}", user="system")
+    return entry
+
 def create_full_backup(tag: str = "scheduled_5pm") -> str:
     """Exports full cloud/server data into a local ZIP backup."""
     zip_path = export_cloud_backup_zip()

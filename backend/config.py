@@ -91,3 +91,6 @@ APP_NAME = os.getenv("APP_NAME", "TAYP EE — Cloud POS & Business Suite")
 APP_VERSION = os.getenv("APP_VERSION", "v2.0.0.000 BETA")
 APP_VERSION_STAGE = "BETA"
 APP_BUILD = "2026.12.11-b2"
+SHOP_ID = os.getenv("SHOP_ID", "SHOP-001")
+SHOP_NAME = os.getenv("SHOP_NAME", "TAYP EE Shop")
+SHOP_MODEL_CODE = os.getenv("SHOP_MODEL_CODE", "TAYP-POS-01")

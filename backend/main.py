@@ -1,4 +1,5 @@
 import asyncio
+import traceback
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,6 +21,7 @@ from backend.routers import (
     system
 )
 from backend.routers.auth import get_request_user, get_auth_config
+from backend.database import log_crash
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -174,6 +176,22 @@ def serve_apple_touch_icon():
 def ping():
     """Ultra-fast keep-alive endpoint for UptimeRobot (supports GET & HEAD) / Render warm-up."""
     return {"status": "ok"}
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    log_crash(
+        error_type=exc.__class__.__name__,
+        message=str(exc),
+        path=request.url.path,
+        method=request.method,
+        source="backend",
+        traceback_text=traceback.format_exc(),
+        status_code=500
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error. The crash has been recorded."}
+    )
 
 @app.get("/")
 def serve_index():
