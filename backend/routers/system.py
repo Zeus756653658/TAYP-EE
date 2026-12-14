@@ -248,15 +248,20 @@ def get_dashboard_stats():
 
 @router.get("/version")
 def get_system_version_info():
-    """Returns official TAYP EE Version System metadata."""
+    """Returns official TAYP EE Version System metadata (respecting Admin Console custom_version & beta_enabled)."""
+    admin_cfg = cloud_fetch_setting("admin_console_settings") or {}
+    beta_enabled = admin_cfg.get("beta_enabled", True) if isinstance(admin_cfg, dict) else True
+    custom_ver = (admin_cfg.get("custom_version") or "").strip() if isinstance(admin_cfg, dict) else ""
+    live_version = custom_ver or APP_VERSION
     return {
         "app_name": "TAYP EE",
         "full_name": APP_NAME,
-        "version": APP_VERSION,
-        "stage": APP_VERSION_STAGE,
+        "version": live_version,
+        "beta_enabled": bool(beta_enabled),
+        "stage": "BETA" if beta_enabled else "LIVE",
         "build": APP_BUILD,
         "semver": "2.0.0.000",
-        "channel": "Closed Beta Channel",
+        "channel": "Closed Beta Channel" if beta_enabled else "Production Channel",
         "release_date": "2026-12-11",
         "status": "up_to_date"
     }

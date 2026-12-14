@@ -351,6 +351,29 @@ const AdminConsole = {
   },
 
   async loadSectionData(section) {
+    if (section === 'users') {
+      const [ovRes, usersRes] = await Promise.all([
+        this.apiFetch('/api/system/admin-overview'),
+        this.apiFetch('/api/auth/users')
+      ]);
+      if (ovRes.ok) {
+        const ov = await ovRes.json();
+        const ac = ov.auth_config || {};
+        const cb = document.getElementById('toggle-closed-beta');
+        const ae = document.getElementById('toggle-auth-enabled');
+        const be = document.getElementById('toggle-beta-enabled');
+        const cv = document.getElementById('input-custom-version');
+        if (cb) cb.checked = Boolean(ac.closed_beta_lock);
+        if (ae) ae.checked = ac.auth_enabled !== false;
+        if (be) be.checked = ac.beta_enabled !== false;
+        if (cv) cv.value = ac.custom_version || ov.version?.version || 'v2.0.0.000 BETA';
+      }
+      if (usersRes.ok) {
+        this.usersList = await usersRes.json();
+        this.renderUsers();
+      }
+      return;
+    }
     const loaders = {
       settings: [
         ['cloudStatus', '/api/system/cloud-status'],

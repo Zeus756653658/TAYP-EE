@@ -61,6 +61,7 @@ const App = {
     // Load initial settings and data in parallel (5x faster startup)
     await Promise.allSettled([
       this.loadSettings(),
+      this.loadLiveVersionBadge(),
       this.checkCloudStatus(),
       this.loadStaff(),
       this.loadProducts(),
@@ -452,6 +453,18 @@ const App = {
     }
 
     if (window.lucide) window.lucide.createIcons();
+  },
+
+  async loadLiveVersionBadge() {
+    try {
+      const res = await fetch('/api/system/version');
+      if (!res.ok) return;
+      const v = await res.json();
+      const label = v.version || 'v2.0.0.000 BETA';
+      document.querySelectorAll('#header-version-badge, #system-version-tag, .app-version-badge').forEach(el => {
+        el.textContent = label;
+      });
+    } catch (_) {}
   },
 
   async loadSettings() {
