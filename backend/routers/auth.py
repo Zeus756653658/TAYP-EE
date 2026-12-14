@@ -302,6 +302,12 @@ def ensure_default_users() -> List[Dict[str, Any]]:
     ]
 
     changed = False
+    # Auto-assign IDs to any legacy user records missing an 'id' so Edit/Delete/Toggle work in Admin Console
+    for idx, u in enumerate(users):
+        if not u.get("id"):
+            u["id"] = f"USER-LEG-{idx + 1:02d}"
+            changed = True
+
     for def_acc in default_accounts:
         target_username = def_acc["username"]
         found = False
