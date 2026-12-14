@@ -12,6 +12,7 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 REPASS_DIR = BASE_DIR / "repass"
 REGISTER_DIR = BASE_DIR / "register"
 APPOINTMENT_DIR = BASE_DIR / "appointment"
+ATTENDANCE_DIR = BASE_DIR / "attendance"
 
 ADMIN_DIR = BASE_DIR / "admin"
 
@@ -20,6 +21,7 @@ BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 REPASS_DIR.mkdir(parents=True, exist_ok=True)
 REGISTER_DIR.mkdir(parents=True, exist_ok=True)
 APPOINTMENT_DIR.mkdir(parents=True, exist_ok=True)
+ATTENDANCE_DIR.mkdir(parents=True, exist_ok=True)
 ADMIN_DIR.mkdir(parents=True, exist_ok=True)
 
 

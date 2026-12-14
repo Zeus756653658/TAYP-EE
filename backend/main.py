@@ -5,8 +5,8 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
-from backend.config import FRONTEND_DIR, REPASS_DIR, REGISTER_DIR, APPOINTMENT_DIR, ADMIN_DIR, APP_NAME, APP_VERSION
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from backend.config import FRONTEND_DIR, REPASS_DIR, REGISTER_DIR, APPOINTMENT_DIR, ATTENDANCE_DIR, ADMIN_DIR, APP_NAME, APP_VERSION
 from backend.maintenance import maintenance_background_scheduler
 from backend.routers import (
     auth,
@@ -17,6 +17,7 @@ from backend.routers import (
     staff,
     expenses,
     appointments,
+    attendance,
     settings,
     system,
     whatsapp
@@ -96,6 +97,16 @@ PUBLIC_API_PATHS = {
 @app.middleware("http")
 async def auth_guard_middleware(request: Request, call_next):
     path = request.url.path
+    if path == "/attendance" or path.startswith("/attendance/"):
+        user = get_request_user(request)
+        if not user:
+            return RedirectResponse(url="/admin", status_code=303)
+        if str(user.get("role", "")).strip().lower() != "admin":
+            return HTMLResponse(
+                "<!doctype html><title>Admin access required</title><h1>Administrator access required</h1>",
+                status_code=403
+            )
+
     is_public = path in PUBLIC_API_PATHS or (path == "/api/settings" and request.method == "GET")
     if path.startswith("/api/") and not is_public and request.method != "OPTIONS":
         conf = get_auth_config()
@@ -115,6 +126,7 @@ app.include_router(products.router)
 app.include_router(customers.router)
 app.include_router(inventory.router)
 app.include_router(staff.router)
+app.include_router(attendance.router)
 app.include_router(expenses.router)
 app.include_router(appointments.router)
 app.include_router(settings.router)
@@ -153,6 +165,9 @@ app.mount("/admin", StaticFiles(directory=str(ADMIN_DIR), html=True), name="admi
 @app.get("/admin")
 def serve_admin():
     return FileResponse(ADMIN_DIR / "index.html", headers=NO_CACHE_HEADERS)
+
+# Serve the Admin-only Attendance portal. The middleware above guards every page and asset.
+app.mount("/attendance", StaticFiles(directory=str(ATTENDANCE_DIR), html=True), name="attendance")
 
 # Serve Dedicated Appointment Booking Standalone Portal
 app.mount("/appointment", StaticFiles(directory=str(APPOINTMENT_DIR), html=True), name="appointment")
