@@ -460,9 +460,18 @@ const App = {
       const res = await fetch('/api/system/version');
       if (!res.ok) return;
       const v = await res.json();
-      const label = v.version || 'v2.0.0.000 BETA';
+      const baseVer = String(v.version || 'v2.0.0.000').replace(/\s*(BETA|STABLE|LIVE)\s*$/i, '').trim();
+      const stage = v.beta_enabled ? 'BETA' : 'STABLE';
+      const label = `${baseVer} ${stage}`;
       document.querySelectorAll('#header-version-badge, #system-version-tag, .app-version-badge').forEach(el => {
         el.textContent = label;
+        if (v.beta_enabled) {
+          el.classList.remove('bg-[#2E844A]/25', 'text-[#4ADE80]', 'border-[#2E844A]/50');
+          el.classList.add('bg-[#FE9339]/25', 'text-[#FE9339]', 'border-[#FE9339]/50');
+        } else {
+          el.classList.remove('bg-[#FE9339]/25', 'text-[#FE9339]', 'border-[#FE9339]/50');
+          el.classList.add('bg-[#2E844A]/25', 'text-[#4ADE80]', 'border-[#2E844A]/50');
+        }
       });
     } catch (_) {}
   },
