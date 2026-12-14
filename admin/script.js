@@ -168,6 +168,7 @@ const AdminConsole = {
   showAuthGate() {
     document.getElementById('admin-auth-gate').classList.remove('hidden');
     document.getElementById('admin-workspace').classList.add('hidden');
+    document.getElementById('admin-attendance-link')?.classList.add('hidden');
     document.getElementById('admin-forbidden-box').classList.add('hidden');
     document.getElementById('admin-login-step1').classList.remove('hidden');
     document.getElementById('admin-login-step2').classList.add('hidden');
@@ -197,6 +198,7 @@ const AdminConsole = {
   showForbidden() {
     document.getElementById('admin-auth-gate').classList.remove('hidden');
     document.getElementById('admin-workspace').classList.add('hidden');
+    document.getElementById('admin-attendance-link')?.classList.add('hidden');
     document.getElementById('admin-forbidden-box').classList.remove('hidden');
     document.getElementById('admin-login-step1').classList.add('hidden');
     document.getElementById('admin-login-step2').classList.add('hidden');
@@ -206,6 +208,8 @@ const AdminConsole = {
   showWorkspace() {
     document.getElementById('admin-auth-gate').classList.add('hidden');
     document.getElementById('admin-workspace').classList.remove('hidden');
+    document.getElementById('admin-attendance-link')?.classList.remove('hidden');
+    document.getElementById('admin-attendance-link')?.classList.add('inline-flex');
     document.getElementById('admin-refresh-btn').classList.remove('hidden');
     document.getElementById('admin-logout-btn').classList.remove('hidden');
     const emailEl = document.getElementById('admin-user-email');
@@ -1006,15 +1010,17 @@ const AdminConsole = {
   async saveAdminSettings() {
     const closed_beta_lock = document.getElementById('toggle-closed-beta').checked;
     const auth_enabled = document.getElementById('toggle-auth-enabled').checked;
+    const beta_enabled = document.getElementById('toggle-beta-enabled')?.checked ?? true;
+    const custom_version = (document.getElementById('input-custom-version')?.value || '').trim();
     try {
       const res = await this.apiFetch('/api/system/admin-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ closed_beta_lock, auth_enabled })
+        body: JSON.stringify({ closed_beta_lock, auth_enabled, beta_enabled, custom_version })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Failed to save settings.');
-      this.showToast(`Settings saved! Closed Beta Lock: ${closed_beta_lock ? 'ON' : 'OFF'} • 2FA: ${auth_enabled ? 'ON' : 'OFF'}`);
+      this.showToast(`Saved! Closed Beta: ${closed_beta_lock ? 'ON' : 'OFF'} • 2FA: ${auth_enabled ? 'ON' : 'OFF'} • Beta: ${beta_enabled ? 'ON' : 'OFF'}`);
     } catch (e) {
       this.showToast(e.message, true);
     }

@@ -58,6 +58,10 @@
         <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
         <span>Open POS</span>
       </a>
+      <a id="admin-attendance-link" href="/attendance/" class="hidden px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-white text-xs font-bold items-center gap-1.5 transition-all border border-white/15">
+        <i data-lucide="calendar-check-2" class="w-3.5 h-3.5"></i>
+        <span>Attendance</span>
+      </a>
 
       <button id="admin-logout-btn" onclick="AdminConsole.logout()" class="hidden px-2.5 py-1.5 rounded bg-[#C23934]/20 hover:bg-[#C23934] text-[#FCA5A5] hover:text-white text-xs font-bold border border-[#C23934]/40 flex items-center gap-1 transition-all" title="Sign Out">
         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
@@ -438,6 +442,23 @@
             <input id="toggle-auth-enabled" type="checkbox" onchange="AdminConsole.saveAdminSettings()">
             <span class="toggle-slider"></span>
           </label>
+        </div>
+
+        <div class="bg-white border border-[#DDDBDA] rounded-lg p-4 shadow-sm md:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <label class="toggle-switch">
+              <input id="toggle-beta-enabled" type="checkbox" onchange="AdminConsole.saveAdminSettings()">
+              <span class="toggle-slider"></span>
+            </label>
+            <div>
+              <h3 class="text-xs font-bold text-[#181818]">Beta Mode ON / OFF &amp; Custom Version Tag</h3>
+              <p class="text-[11px] text-[#706E6B] mt-0.5">Control Beta status and set your live version string (e.g. <code>v2.0.0.000 BETA</code> or <code>v2.1.0 LIVE</code>).</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="input-custom-version" type="text" placeholder="v2.0.0.000 BETA" class="slds-input px-3 py-1.5 text-xs font-mono font-bold w-44">
+            <button type="button" onclick="AdminConsole.saveAdminSettings()" class="px-3 py-1.5 rounded bg-[#0176D3] hover:bg-[#014486] text-white text-xs font-bold shadow-sm">Save Version</button>
+          </div>
         </div>
       </div>
 

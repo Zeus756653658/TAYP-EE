@@ -265,6 +265,8 @@ def get_system_version_info():
 class AdminSettingsSchema(BaseModel):
     auth_enabled: Optional[bool] = None
     closed_beta_lock: Optional[bool] = None
+    beta_enabled: Optional[bool] = None
+    custom_version: Optional[str] = None
 
 
 def _require_admin(request: Request) -> Dict[str, Any]:
@@ -321,6 +323,8 @@ def get_admin_overview(request: Request):
             "has_brevo_key": bool(auth_conf.get("brevo_api_key", "").strip()),
             "has_app_password": bool(auth_conf.get("smtp_app_password", "").strip()),
             "closed_beta_lock": is_closed_beta_locked(),
+            "beta_enabled": (cloud_fetch_setting("admin_console_settings") or {}).get("beta_enabled", True),
+            "custom_version": (cloud_fetch_setting("admin_console_settings") or {}).get("custom_version", APP_VERSION),
         },
         "recent_logs": logs[:50] if isinstance(logs, list) else [],
         "backups": list_backups(),
@@ -342,6 +346,11 @@ def update_admin_settings(payload: AdminSettingsSchema, request: Request):
     if payload.closed_beta_lock is not None:
         existing["closed_beta_lock"] = bool(payload.closed_beta_lock)
         env_updates["CLOSED_BETA_LOCK"] = "true" if payload.closed_beta_lock else "false"
+    if payload.beta_enabled is not None:
+        existing["beta_enabled"] = bool(payload.beta_enabled)
+    if payload.custom_version is not None and payload.custom_version.strip():
+        existing["custom_version"] = payload.custom_version.strip()
+        env_updates["APP_VERSION"] = payload.custom_version.strip()
 
     if env_updates:
         update_env_file(env_updates)
