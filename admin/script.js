@@ -342,7 +342,7 @@ const AdminConsole = {
   // ==================== CONSOLE DATA & SECTIONS ====================
   switchSection(section) {
     this.currentSection = section;
-    ['settings', 'database', 'crashlogs', 'maintenance', 'cloud', 'logs'].forEach(s => {
+    ['users', 'settings', 'database', 'crashlogs', 'maintenance', 'cloud', 'logs'].forEach(s => {
       document.getElementById(`atab-${s}`)?.classList.toggle('hidden', s !== section);
       document.getElementById(`atab-btn-${s}`)?.classList.toggle('active', s === section);
     });
