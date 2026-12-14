@@ -199,9 +199,34 @@ def verify_captcha(captcha_id: str, code: str, secret_key: str) -> bool:
         return False
 
 
+_admin_settings_cache: Optional[Dict[str, Any]] = None
+_admin_settings_cache_ts: float = 0.0
+
+
+def get_admin_console_settings(force_refresh: bool = False) -> Dict[str, Any]:
+    global _admin_settings_cache, _admin_settings_cache_ts
+    if not force_refresh and _admin_settings_cache is not None and (time.monotonic() - _admin_settings_cache_ts) < 45.0:
+        return _admin_settings_cache
+    try:
+        from backend.cloud_db import cloud_fetch_setting
+        cfg = cloud_fetch_setting("admin_console_settings")
+        if isinstance(cfg, dict):
+            _admin_settings_cache = cfg
+            _admin_settings_cache_ts = time.monotonic()
+            return cfg
+    except Exception:
+        pass
+    return _admin_settings_cache or {}
+
+
 def get_auth_config() -> Dict[str, Any]:
+    admin_cfg = get_admin_console_settings()
+    if "auth_enabled" in admin_cfg:
+        auth_enabled = bool(admin_cfg["auth_enabled"])
+    else:
+        auth_enabled = os.getenv("AUTH_ENABLED", "true").strip().lower() not in ("false", "0", "no")
     return {
-        "auth_enabled": os.getenv("AUTH_ENABLED", "true").strip().lower() not in ("false", "0", "no"),
+        "auth_enabled": auth_enabled,
         "secret_key": os.getenv("AUTH_SECRET_KEY", "").strip() or secrets.token_hex(32),
         "smtp_email": os.getenv("SMTP_EMAIL", "").strip(),
         "smtp_app_password": os.getenv("SMTP_APP_PASSWORD", "").strip(),

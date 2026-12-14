@@ -346,6 +346,9 @@ def update_admin_settings(payload: AdminSettingsSchema, request: Request):
     if env_updates:
         update_env_file(env_updates)
     cloud_save_setting("admin_console_settings", existing)
+    import backend.routers.auth as auth_mod
+    auth_mod._admin_settings_cache = existing
+    auth_mod._admin_settings_cache_ts = __import__("time").monotonic()
     log_activity("ADMIN_SETTINGS", f"Updated Admin Console settings: {existing}", user=current.get("username"))
 
     return {"status": "success", "settings": existing}
