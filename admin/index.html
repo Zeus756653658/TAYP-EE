@@ -206,6 +206,10 @@
 
     <!-- SUB-TAB NAVIGATION -->
     <div class="flex items-center gap-2 overflow-x-auto pb-1">
+      <button id="atab-btn-users" onclick="AdminConsole.switchSection('users')" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
+        <i data-lucide="users" class="w-3.5 h-3.5"></i>
+        <span>Users &amp; Closed Beta</span>
+      </button>
       <button id="atab-btn-settings" onclick="AdminConsole.switchSection('settings')" class="admin-tab-btn active px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all">
         <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
         <span>Website &amp; Backend Settings</span>
