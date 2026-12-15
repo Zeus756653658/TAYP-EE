@@ -103,7 +103,10 @@ const POS = {
     let defaultStaff = null;
     const staffList = this.getStaffList();
     const currentUserEmail = (window.AuthGate?.currentUserInfo?.username || '').toLowerCase();
-    if (currentUserEmail && staffList.length > 0) {
+    if (this.defaultSelectedStaffId && staffList.length > 0) {
+      defaultStaff = staffList.find(s => String(s.id) === String(this.defaultSelectedStaffId)) || null;
+    }
+    if (!defaultStaff && currentUserEmail && staffList.length > 0) {
       defaultStaff = staffList.find(s => (s.email || '').toLowerCase() === currentUserEmail);
     }
     if (!defaultStaff && staffList.length > 0) {
@@ -149,6 +152,20 @@ const POS = {
       }
       this.renderCart();
     }
+  },
+
+  switchAllCartStaff(staffId) {
+    this.defaultSelectedStaffId = staffId || '';
+    if (!staffId || this.cart.length === 0) return;
+    const list = this.getStaffList();
+    const matched = list.find(s => String(s.id) === String(staffId));
+    if (!matched) return;
+    this.cart.forEach(item => {
+      item.staff_id = matched.id;
+      item.staff_name = matched.name;
+      item.staff_commission = (item.total * (matched.base_commission || 20.0)) / 100.0;
+    });
+    this.renderCart();
   },
 
   removeFromCart(index) {
@@ -209,6 +226,10 @@ const POS = {
   },
 
   renderCart() {
+    const globalSel = document.getElementById('pos-global-staff-select');
+    if (globalSel) {
+      globalSel.innerHTML = this.renderStaffOptions(this.defaultSelectedStaffId || '', '');
+    }
     const container = document.getElementById('pos-cart-items');
     const emptyState = document.getElementById('pos-cart-empty');
     const totals = this.calculateTotals();
