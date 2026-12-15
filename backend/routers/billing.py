@@ -326,3 +326,63 @@ def get_bill(invoice_number: str):
         if b.get("invoice_number") == invoice_number:
             return b
     raise HTTPException(status_code=404, detail="Invoice not found")
+
+
+@router.get("/bills/{invoice_number}/pdf")
+def get_bill_pdf(invoice_number: str):
+    """Generates and streams the live A4 Invoice PDF inline for viewing/printing."""
+    from fastapi.responses import Response
+    from backend.whatsapp import build_invoice_pdf_bytes
+    bills = load_json("bills", [])
+    for b in bills:
+        if b.get("invoice_number") == invoice_number:
+            pdf_bytes = build_invoice_pdf_bytes(b)
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f"inline; filename={invoice_number}.pdf"}
+            )
+    raise HTTPException(status_code=404, detail="Invoice not found")
+
+
+class EditInvoiceSchema(BaseModel):
+    customer_name: Optional[str] = None
+    customer_phone: Optional[str] = None
+    payment_mode: Optional[str] = None
+    discount_amount: Optional[float] = None
+    notes: Optional[str] = None
+
+
+@router.put("/bills/{invoice_number}")
+def edit_bill_admin(invoice_number: str, payload: EditInvoiceSchema, request: Request):
+    """Allows Administrator to edit an existing invoice's details & recalculate total."""
+    from backend.routers.auth import get_request_user
+    user = get_request_user(request)
+    if not user or user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only Administrator can edit saved invoices.")
+
+    bills = load_json("bills", [])
+    for b in bills:
+        if b.get("invoice_number") == invoice_number:
+            cust = b.get("customer") or {}
+            if payload.customer_name is not None and payload.customer_name.strip():
+                cust["name"] = payload.customer_name.strip()
+            if payload.customer_phone is not None:
+                cust["phone"] = payload.customer_phone.strip()
+            b["customer"] = cust
+
+            if payload.payment_mode is not None and payload.payment_mode.strip():
+                b["payment_mode"] = payload.payment_mode.strip()
+            if payload.discount_amount is not None:
+                disc = max(0.0, float(payload.discount_amount))
+                b["discount_amount"] = disc
+                subtotal = float(b.get("subtotal", 0.0))
+                tax_amt = float(b.get("tax_amount", 0.0))
+                b["rounded_total"] = round(max(0.0, subtotal - disc + tax_amt))
+            if payload.notes is not None:
+                b["notes"] = payload.notes.strip()
+
+            save_json("bills", bills)
+            log_activity("INVOICE_EDIT", f"Admin edited invoice {invoice_number}", user=user.get("username", "Admin"))
+            return {"status": "success", "bill": b}
+    raise HTTPException(status_code=404, detail="Invoice not found")
