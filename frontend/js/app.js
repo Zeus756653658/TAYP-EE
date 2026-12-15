@@ -707,7 +707,9 @@ const App = {
     if (!billsTable) return;
 
     const q = (document.getElementById('dash-bills-search')?.value || '').toLowerCase().trim();
+    const modeFilter = document.getElementById('dash-bills-mode-filter')?.value || 'all';
     const list = (this.dashboardBillsList || []).filter(b => {
+      if (modeFilter !== 'all' && String(b.payment_mode || '').toLowerCase() !== modeFilter.toLowerCase()) return false;
       if (!q) return true;
       return (
         String(b.invoice_number || '').toLowerCase().includes(q) ||
@@ -715,7 +717,7 @@ const App = {
         String(b.customer?.phone || '').toLowerCase().includes(q) ||
         String(b.payment_mode || '').toLowerCase().includes(q)
       );
-    }).slice(0, 20);
+    }).slice(0, 30);
 
     if (list.length === 0) {
       billsTable.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-[#706E6B]">No matching invoices found.</td></tr>`;
@@ -731,8 +733,10 @@ const App = {
             </span>
           </td>
           <td class="py-2.5 px-4 font-mono font-bold text-[#181818]">₹${Number(b.rounded_total || 0).toFixed(2)}</td>
-          <td class="py-2.5 px-4 text-right">
-            <button onclick="App.reprintBill('${b.invoice_number}')" class="text-[#0176D3] hover:text-[#014486] p-1" title="Reprint Thermal Receipt">
+          <td class="py-2.5 px-4 text-right space-x-1 whitespace-nowrap">
+            <a href="/api/billing/bills/${b.invoice_number}/pdf" target="_blank" class="px-2 py-1 rounded bg-[#EBF7FE] hover:bg-[#0176D3] text-[#0176D3] hover:text-white border border-[#C5E8FC] text-[10px] font-bold inline-block" title="View / Download Invoice PDF">PDF</a>
+            ${window.AuthGate?.currentUserInfo?.role === 'admin' ? `<button onclick="App.openEditInvoiceModal('${b.invoice_number}')" class="px-2 py-1 rounded bg-white hover:bg-[#F3F3F3] text-[#181818] border border-[#DDDBDA] text-[10px] font-bold" title="Admin Edit Invoice">Edit</button>` : ''}
+            <button onclick="App.reprintBill('${b.invoice_number}')" class="text-[#0176D3] hover:text-[#014486] p-1 inline-flex align-middle" title="Reprint Thermal Receipt">
               <i data-lucide="printer" class="w-4 h-4"></i>
             </button>
           </td>
@@ -2492,6 +2496,46 @@ const App = {
       }
     } catch (e) {
       console.warn("Failed to load backups:", e);
+    }
+  },
+
+  editingInvoiceNum: null,
+
+  openEditInvoiceModal(invNum) {
+    const b = (this.dashboardBillsList || []).find(x => x.invoice_number === invNum);
+    if (!b) return;
+    this.editingInvoiceNum = invNum;
+    document.getElementById('edit-inv-num').textContent = invNum;
+    document.getElementById('edit-inv-cust-name').value = b.customer?.name || '';
+    document.getElementById('edit-inv-cust-phone').value = b.customer?.phone || '';
+    document.getElementById('edit-inv-mode').value = b.payment_mode || 'Cash';
+    document.getElementById('edit-inv-discount').value = b.discount_amount || 0;
+    document.getElementById('edit-inv-notes').value = b.notes || '';
+    document.getElementById('edit-invoice-modal').classList.remove('hidden');
+  },
+
+  async saveEditedInvoice() {
+    if (!this.editingInvoiceNum) return;
+    try {
+      const res = await fetch(`/api/billing/bills/${this.editingInvoiceNum}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer_name: document.getElementById('edit-inv-cust-name').value.trim(),
+          customer_phone: document.getElementById('edit-inv-cust-phone').value.trim(),
+          payment_mode: document.getElementById('edit-inv-mode').value,
+          discount_amount: parseFloat(document.getElementById('edit-inv-discount').value) || 0,
+          notes: document.getElementById('edit-inv-notes').value.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to update invoice');
+      document.getElementById('edit-invoice-modal').classList.add('hidden');
+      if (window.SoundEngine) SoundEngine.success();
+      await this.loadDashboardStats();
+      alert(`✅ Invoice ${this.editingInvoiceNum} updated! PDF will reflect changes.`);
+    } catch (e) {
+      alert('❌ ' + e.message);
     }
   },
 
