@@ -332,11 +332,11 @@ def get_bill(invoice_number: str):
 def get_bill_pdf(invoice_number: str):
     """Generates and streams the live A4 Invoice PDF inline for viewing/printing."""
     from fastapi.responses import Response
-    from backend.whatsapp import build_invoice_pdf_bytes
+    from backend.whatsapp import build_invoice_pdf
     bills = load_json("bills", [])
     for b in bills:
         if b.get("invoice_number") == invoice_number:
-            pdf_bytes = build_invoice_pdf_bytes(b)
+            pdf_bytes = build_invoice_pdf(b)
             return Response(
                 content=pdf_bytes,
                 media_type="application/pdf",
