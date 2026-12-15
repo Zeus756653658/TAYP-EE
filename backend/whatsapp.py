@@ -350,9 +350,12 @@ def _safe_paragraph(value: Any, style: ParagraphStyle) -> Paragraph:
 
 def _shop_logo_path(shop: Dict[str, Any]) -> Optional[Path]:
     value = shop.get("logo_path")
-    if not value:
-        return None
-    candidate = Path(str(value))
+    if value:
+        candidate = Path(str(value))
+        if candidate.exists():
+            return candidate
+    default_logo = FRONTEND_DIR / "apple-touch-icon.png"
+    return default_logo if default_logo.exists() else None
     if not candidate.is_absolute():
         candidate = (FRONTEND_DIR / candidate).resolve()
     else:
